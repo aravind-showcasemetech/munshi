@@ -30,6 +30,7 @@ from google.genai import types
 from .access import owner_allowed, owner_key, task_allowed
 from .agent import build_voice_agent
 from .config import agent_engine_id, voice_name
+from .costs import turn_cost_usd, usd_inr
 from .ledger import LedgerError
 from .shop import view
 from .site import render_shop_page, valid_shop_id
@@ -194,6 +195,7 @@ async def talk(websocket: WebSocket) -> None:
     desk = REGISTRY.desk(session.id, shop_id)
     queue = LiveRequestQueue()
     timing = {"released_at": None, "first_audio_sent": True}
+    spend = {"usd": 0.0, "turns": 0}  # this conversation's estimated AI cost
 
     async def send_json(payload: dict) -> None:
         await websocket.send_text(json.dumps(payload, ensure_ascii=False))
@@ -259,7 +261,20 @@ async def talk(websocket: WebSocket) -> None:
             if event.get_function_responses():
                 await send_json({"type": "state", **desk.snapshot()})
             if event.usage_metadata:
-                await send_json({"type": "usage", **usage_summary(event.usage_metadata)})
+                usage = usage_summary(event.usage_metadata)
+                turn_usd = turn_cost_usd(usage)
+                spend["usd"] += turn_usd
+                spend["turns"] += 1
+                await send_json({"type": "usage", **usage})
+                await send_json(
+                    {
+                        "type": "cost",
+                        "turn_usd": turn_usd,
+                        "session_usd": spend["usd"],
+                        "session_inr": spend["usd"] * usd_inr(),
+                        "owner_turns": desk.owner_turn,
+                    }
+                )
             if event.turn_complete:
                 await send_json({"type": "turn_complete"})
 
