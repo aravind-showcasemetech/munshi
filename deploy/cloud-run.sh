@@ -21,5 +21,7 @@ URL=$(gcloud run services describe munshi --project "$PROJECT" --region "$REGION
 echo
 echo "Landing page:   $URL/"
 echo "Shop website:   $URL/shop/demo"
-echo "Owner's app:    $URL/app?shop=demo&key=<the munshi-owner-key secret>"
-echo "  (read it with: gcloud secrets versions access latest --secret munshi-owner-key --project $PROJECT)"
+echo
+echo "Make the owner link for the demo shop (and one per real shop) from your laptop:"
+echo "  MUNSHI_STORE=firestore GOOGLE_CLOUD_PROJECT=$PROJECT \\"
+echo "    python -m scripts.shop_key demo --reset-demo --base-url $URL"

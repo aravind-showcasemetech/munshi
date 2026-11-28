@@ -37,8 +37,13 @@ def voice_name() -> str | None:
 
 
 def store_kind() -> str:
-    """Where shops are kept: "memory" (default, lost on restart) or "firestore"."""
+    """Where shops are kept: "memory" (default, lost on restart), "file" (JSON files on this
+    computer, MUNSHI_DATA_DIR) or "firestore"."""
     return os.environ.get("MUNSHI_STORE", "memory").strip().lower()
+
+
+def data_dir() -> str:
+    return os.environ.get("MUNSHI_DATA_DIR", ".munshi-data").strip() or ".munshi-data"
 
 
 def sheet_id() -> str:

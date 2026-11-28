@@ -76,9 +76,19 @@ class Registry:
             self.desks[session_id] = Desk(session_id, self.shop(shop_id), on_change=self.saved)
         return self.desks[session_id]
 
+    def sync_key(self, shop: Shop) -> Shop:
+        """Take the shop's key fingerprint from the store. scripts/shop_key.py can make or
+        replace a key while the server runs; this makes a new link work at once, stops an old
+        one at once, and keeps a save from writing an old fingerprint back."""
+        data = self.store.load(shop.id)
+        if data is not None:
+            shop.owner_key_hash = data.get("owner_key_hash", "")
+        return shop
+
     def saved(self, shop: Shop) -> None:
         """After every save or undo: write the shop to the store (raises if that fails, so the
         desk can roll back), then refresh the owner's Google Sheet in the background."""
+        self.sync_key(shop)
         self.store.save(shop.id, shop.to_dict())
         if self.mirror:
             self.mirror.sync(shop)
@@ -93,7 +103,7 @@ class Registry:
 
 def registry_from_env() -> Registry:
     return Registry(
-        store=store_from_env(config.store_kind()),
+        store=store_from_env(config.store_kind(), config.data_dir()),
         mirror=SheetsMirror(default_sheet_id=config.sheet_id()),
     )
 

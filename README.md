@@ -119,11 +119,29 @@ A flat ₹299 covers about 15 actions a day at list prices. The benchmark replac
 with measured cost; the levers are shorter spoken read-backs (details on screen), a shorter
 instruction, and a higher tier or distributor-paid plan for very busy shops.
 
+## Access
+
+- The landing page and each shop's website are public.
+- Each shop's owner app opens with **that shop's own key**, from a link made by
+  `scripts/shop_key.py`. Only the key's SHA-256 fingerprint is stored; a key opens its own shop
+  and no other. Opening the link moves the key into an httpOnly cookie (30 days) and cleans the
+  address bar. Making a new link replaces the key, and the old link stops working at once.
+- `MUNSHI_OWNER_KEY` is a fallback for shops without their own key; it never opens a shop that
+  has one. With no keys at all the app is open, for your laptop only.
+- The nightly job has its own token and refuses every call without one.
+
+```bash
+python -m scripts.shop_key demo --reset-demo                  # local, with MUNSHI_STORE=file
+MUNSHI_STORE=firestore python -m scripts.shop_key sunita-kirana --name "Sunita Kirana" \
+  --base-url https://<service url>                              # the deployed app
+```
+
 ## Settings
 
 Every setting is in `.env.example`. Required: `MUNSHI_LIVE_MODEL` for voice,
 `MUNSHI_TEXT_MODEL` for the text agents. Deployed: `MUNSHI_STORE=firestore`,
-`MUNSHI_OWNER_KEY`, `MUNSHI_TASK_TOKEN`. Model ids live only in settings, never in code.
+`MUNSHI_OWNER_KEY`, `MUNSHI_TASK_TOKEN`, and a key per shop. On your laptop, `MUNSHI_STORE=file`
+keeps shops in `.munshi-data/` across restarts. Model ids live only in settings, never in code.
 
 ## Project layout
 
@@ -153,7 +171,7 @@ deploy/                        Google Cloud setup, Cloud Run, Scheduler, Agent R
 
 - One Cloud Run instance: shops are cached in memory between saves. Move the cache out before
   scaling out.
-- Owner access is one key per deployment; Firebase phone sign-in per owner is next.
+- Owner access is a per-shop key in the owner's link; Firebase phone sign-in per owner is next.
 - Names are matched in Latin script; transcripts in Devanagari or Telugu script need
   transliteration first.
 - The text agent treats the caller as the shop. Mapping a partner's staff (a distributor or

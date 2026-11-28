@@ -5,3 +5,4 @@ __pycache__/
 *.log
 eval/voice/*.wav
 bench-results.csv
+.munshi-data/

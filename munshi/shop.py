@@ -34,6 +34,7 @@ class Shop:
     phone: str = ""  # the shop's own WhatsApp number, shown on its website
     lang: str = "hi"  # default language for reminders: "hi", "te" or "en"
     sheet_id: str = ""  # the owner's Google Sheet that mirrors the credit book, if any
+    owner_key_hash: str = ""  # fingerprint of the shop's access key (access.py); never the key
     visits: dict[str, int] = field(default_factory=dict)  # website visits per day, "2026-11-28"
     summaries: dict[str, dict] = field(default_factory=dict)  # nightly summaries, last 30 days
     today: Callable[[], date] = field(default=date.today, repr=False, compare=False)
@@ -45,6 +46,7 @@ class Shop:
             "phone": self.phone,
             "lang": self.lang,
             "sheet_id": self.sheet_id,
+            "owner_key_hash": self.owner_key_hash,
             "ledger": self.ledger.to_dict(),
             "catalogue": self.catalogue.to_dict(),
             "visits": dict(self.visits),
@@ -61,6 +63,7 @@ class Shop:
             phone=data.get("phone", ""),
             lang=data.get("lang", "hi"),
             sheet_id=data.get("sheet_id", ""),
+            owner_key_hash=data.get("owner_key_hash", ""),
             visits={k: int(v) for k, v in data.get("visits", {}).items()},
             summaries=dict(data.get("summaries", {})),
             today=today,

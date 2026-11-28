@@ -19,8 +19,16 @@ import re
 import time
 from pathlib import Path
 
-from fastapi import FastAPI, Header, HTTPException, Query, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi import (
+    FastAPI,
+    Header,
+    HTTPException,
+    Query,
+    Request,
+    WebSocket,
+    WebSocketDisconnect,
+)
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from google.adk.agents import LiveRequestQueue
 from google.adk.agents.run_config import RunConfig, StreamingMode
@@ -28,7 +36,14 @@ from google.adk.runners import Runner
 from google.adk.sessions import InMemorySessionService
 from google.genai import types
 
-from .access import owner_allowed, owner_key, task_allowed
+from .access import (
+    COOKIE_DAYS,
+    cookie_name,
+    key_required,
+    owner_allowed,
+    owner_key,
+    task_allowed,
+)
 from .agent import build_voice_agent
 from .config import agent_engine_id, context_tokens, voice_name
 from .costs import turn_cost_usd, usd_inr
@@ -73,7 +88,9 @@ runner = Runner(
 )
 app = FastAPI(title="Munshi")
 if not owner_key():
-    log.warning("MUNSHI_OWNER_KEY is not set: the owner screens are open. Local use only.")
+    log.warning(
+        "MUNSHI_OWNER_KEY is not set: shops without their own key are open. Local use only."
+    )
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 
@@ -83,9 +100,28 @@ async def landing() -> FileResponse:
     return FileResponse(STATIC / "landing.html")
 
 
-@app.get("/app")
-async def owner_app() -> FileResponse:
-    """The owner's app. The page itself is public; its data and voice need the owner key."""
+@app.get("/app", response_model=None)
+async def owner_app(
+    request: Request, shop: str = Query("demo"), key: str | None = Query(None)
+) -> FileResponse | RedirectResponse:
+    """The owner's app. The page is public; its data and voice need the shop's key.
+
+    Opened from the owner's link (`?key=`), a right key is moved into an httpOnly cookie and the
+    address bar is cleaned, so the key does not stay in history, screenshots or logs."""
+    if key and valid_shop_id(shop):
+        s = REGISTRY.find_shop(shop)
+        if s is not None and key_required(REGISTRY.sync_key(s)) and owner_allowed(s, key):
+            clean = RedirectResponse(url=f"/app?shop={shop}", status_code=303)
+            clean.set_cookie(
+                cookie_name(shop),
+                key,
+                max_age=COOKIE_DAYS * 86400,
+                httponly=True,
+                secure=request.url.scheme == "https",
+                samesite="lax",
+                path="/",
+            )
+            return clean
     return FileResponse(STATIC / "app.html")
 
 
@@ -104,33 +140,38 @@ async def shop_page(shop_id: str) -> HTMLResponse:
     return HTMLResponse(render_shop_page(shop, shop.today()))
 
 
-def owner_shop(shop: str, key: str | None, header_key: str | None):
-    """The shop behind an owner request, after checking the owner key."""
-    if not owner_allowed(key or header_key):
-        raise HTTPException(status_code=403, detail="Owner key needed")
-    if not valid_shop_id(shop):
+def owner_shop(shop: str, given: str | None):
+    """The shop behind an owner request, after checking that shop's key. Shops are created
+    with scripts/shop_key.py, never by a request for an unknown id."""
+    s = REGISTRY.find_shop(shop) if valid_shop_id(shop) else None
+    if s is None:
         raise HTTPException(status_code=404, detail="No such shop")
-    return REGISTRY.shop(shop)
+    if not owner_allowed(REGISTRY.sync_key(s), given):
+        raise HTTPException(status_code=403, detail="This shop's access key is needed")
+    return s
 
 
 @app.get("/api/state")
 async def state(
+    request: Request,
     shop: str = Query("demo"),
     key: str | None = Query(None),
     x_munshi_key: str | None = Header(None),
 ) -> dict:
-    return view(owner_shop(shop, key, x_munshi_key))
+    given = key or x_munshi_key or request.cookies.get(cookie_name(shop))
+    return view(owner_shop(shop, given))
 
 
 @app.post("/api/reminders/{reminder_id}/sent")
 async def reminder_sent(
+    request: Request,
     reminder_id: str,
     shop: str = Query("demo"),
     key: str | None = Query(None),
     x_munshi_key: str | None = Header(None),
 ) -> dict:
     """The owner tapped "Send on WhatsApp": record it so the reminder leaves today's list."""
-    s = owner_shop(shop, key, x_munshi_key)
+    s = owner_shop(shop, key or x_munshi_key or request.cookies.get(cookie_name(shop)))
     try:
         s.ledger.mark_sent(reminder_id, s.today())
     except LedgerError as exc:
@@ -232,10 +273,15 @@ def usage_summary(usage) -> dict:
 
 @app.websocket("/ws")
 async def talk(websocket: WebSocket) -> None:
-    given = websocket.query_params.get("key") or websocket.headers.get("x-munshi-key")
     shop_id = websocket.query_params.get("shop", "demo")
-    if not owner_allowed(given) or not valid_shop_id(shop_id):
-        await websocket.close(code=1008)  # policy violation: wrong key or shop id
+    given = (
+        websocket.query_params.get("key")
+        or websocket.headers.get("x-munshi-key")
+        or websocket.cookies.get(cookie_name(shop_id))
+    )
+    shop = REGISTRY.find_shop(shop_id) if valid_shop_id(shop_id) else None
+    if shop is None or not owner_allowed(REGISTRY.sync_key(shop), given):
+        await websocket.close(code=1008)  # policy violation: unknown shop or wrong key
         return
     await websocket.accept()
     session = await session_service.create_session(app_name=APP_NAME, user_id=shop_id)

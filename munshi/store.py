@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import copy
+import json
 import logging
+from pathlib import Path
 from typing import Protocol
 
 log = logging.getLogger("munshi.store")
@@ -60,9 +62,35 @@ class FirestoreStore:
         return [doc.id for doc in self._shops.list_documents()]
 
 
-def store_from_env(kind: str) -> ShopStore:
+class FileStore:
+    """One JSON file per shop in a folder: data that survives restarts on your laptop, and
+    lets scripts/shop_key.py make links the running server can see. Not for production."""
+
+    def __init__(self, folder: str) -> None:
+        self.folder = Path(folder)
+        self.folder.mkdir(parents=True, exist_ok=True)
+
+    def _path(self, shop_id: str) -> Path:
+        return self.folder / f"{shop_id}.json"  # shop ids are checked: [a-z0-9-] only
+
+    def load(self, shop_id: str) -> dict | None:
+        path = self._path(shop_id)
+        return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+
+    def save(self, shop_id: str, data: dict) -> None:
+        tmp = self._path(shop_id).with_suffix(".tmp")
+        tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(self._path(shop_id))  # whole file or nothing
+
+    def shop_ids(self) -> list[str]:
+        return sorted(p.stem for p in self.folder.glob("*.json"))
+
+
+def store_from_env(kind: str, folder: str = ".munshi-data") -> ShopStore:
     if kind == "firestore":
         return FirestoreStore()
+    if kind == "file":
+        return FileStore(folder)
     if kind in ("", "memory"):
         return MemoryStore()
-    raise RuntimeError(f"MUNSHI_STORE must be 'memory' or 'firestore', not '{kind}'.")
+    raise RuntimeError(f"MUNSHI_STORE must be 'memory', 'file' or 'firestore', not '{kind}'.")
