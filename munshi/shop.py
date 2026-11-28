@@ -307,6 +307,7 @@ class Desk:
     shop: Shop
     on_change: Callable[[Shop], None] = field(default=lambda shop: None, repr=False)
     owner_turn: int = 0
+    last_invocation: str | None = None  # see agent.count_owner_turn
     plan: Plan | None = None
     history: list[list[tuple[str, Undo]]] = field(default_factory=list, repr=False)
 

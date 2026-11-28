@@ -4,6 +4,7 @@ from types import SimpleNamespace
 import pytest
 
 os.environ.setdefault("MUNSHI_LIVE_MODEL", "test-live-model")
+os.environ.setdefault("MUNSHI_TEXT_MODEL", "test-text-model")
 
 
 @pytest.fixture

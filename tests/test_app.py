@@ -3,24 +3,56 @@ from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
 
-from munshi.agent import count_owner_turn, instruction, root_agent
+from munshi import agent
 from munshi.state import REGISTRY
 
-
-def test_agent_has_the_khata_tools():
-    names = {t.__name__ for t in root_agent.tools}
-    assert {"propose_credit", "propose_payment", "confirm_plan", "undo_last"} <= names
+CORE = {"confirm_plan", "cancel_plan", "undo_last"}
 
 
-def test_instruction_knows_today():
-    assert date.today().isoformat() in instruction(None)
+def names(a):
+    return {t.__name__ for t in a.tools}
 
 
-def test_each_text_turn_counts_as_the_owner_speaking():
+def test_voice_agent_holds_every_tool_group():
+    voice = agent.build_voice_agent()
+    assert voice.sub_agents == []
+    assert {"propose_credit", "propose_stock", "propose_reminder", "get_day_summary"} <= names(
+        voice
+    )
+    assert CORE <= names(voice)
+
+
+def test_text_agent_has_four_specialists_each_able_to_save():
+    root = agent.build_text_agent()
+    by_name = {a.name: a for a in root.sub_agents}
+    assert set(by_name) == {"khata", "catalogue", "reminders", "summary"}
+    assert "propose_credit" in names(by_name["khata"])
+    assert "propose_stock" in names(by_name["catalogue"])
+    assert "propose_reminder" in names(by_name["reminders"])
+    assert "get_day_summary" in names(by_name["summary"])
+    assert all(CORE <= names(a) for a in root.sub_agents)
+    assert "propose_credit" not in names(root)  # the root only routes
+
+
+def test_root_agent_is_the_text_agent_built_on_demand():
+    assert agent.root_agent.name == "munshi" and len(agent.root_agent.sub_agents) == 4
+
+
+def test_instructions_know_today():
+    provider = agent.build_voice_agent().instruction
+    assert date.today().isoformat() in provider(None)
+
+
+def test_one_owner_message_is_one_turn_however_many_agents_answer():
     REGISTRY.reset()
-    context = SimpleNamespace(session=SimpleNamespace(id="turns", user_id="demo-turns"))
-    count_owner_turn(context)
-    assert REGISTRY.desk("turns", "demo-turns").owner_turn == 1
+    session = SimpleNamespace(id="turns", user_id="demo-turns")
+    first = SimpleNamespace(session=session, invocation_id="inv-1")
+    agent.count_owner_turn(first)
+    agent.count_owner_turn(first)  # a specialist taking over the same message
+    desk = REGISTRY.desk("turns", "demo-turns")
+    assert desk.owner_turn == 1
+    agent.count_owner_turn(SimpleNamespace(session=session, invocation_id="inv-2"))
+    assert desk.owner_turn == 2
     REGISTRY.reset()
 
 

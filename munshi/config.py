@@ -16,6 +16,21 @@ def live_model() -> str:
     return model
 
 
+def text_model() -> str:
+    """The Gemini text model for the text agents (Agent Runtime, Gemini Enterprise app, the
+    evaluation). Required only when they are built: the voice server does not need it."""
+    model = os.environ.get("MUNSHI_TEXT_MODEL", "").strip()
+    if not model:
+        raise RuntimeError("MUNSHI_TEXT_MODEL is not set. See .env.example.")
+    return model
+
+
+def agent_engine_id() -> str:
+    """Optional Agent Runtime (Agent Engine) id: when set, conversations are kept in Agent
+    Platform Sessions and remembered in Memory Bank instead of in memory."""
+    return os.environ.get("MUNSHI_AGENT_ENGINE_ID", "").strip()
+
+
 def voice_name() -> str | None:
     """Optional prebuilt voice for Munshi's replies; empty means the model's default."""
     return os.environ.get("MUNSHI_VOICE", "").strip() or None

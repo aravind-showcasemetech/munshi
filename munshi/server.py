@@ -14,6 +14,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
 import time
 from pathlib import Path
 
@@ -27,8 +28,8 @@ from google.adk.sessions import InMemorySessionService
 from google.genai import types
 
 from .access import owner_allowed, owner_key, task_allowed
-from .agent import root_agent
-from .config import voice_name
+from .agent import build_voice_agent
+from .config import agent_engine_id, voice_name
 from .ledger import LedgerError
 from .shop import view
 from .site import render_shop_page, valid_shop_id
@@ -40,8 +41,31 @@ APP_NAME = "munshi"
 STATIC = Path(__file__).parent / "static"
 MIC_MIME = "audio/pcm;rate=16000"
 
-session_service = InMemorySessionService()
-runner = Runner(app_name=APP_NAME, agent=root_agent, session_service=session_service)
+
+def services():
+    """Agent Platform Sessions and Memory Bank when MUNSHI_AGENT_ENGINE_ID is set; otherwise
+    sessions in memory and no long-term memory (local runs and tests)."""
+    engine = agent_engine_id()
+    if not engine:
+        return InMemorySessionService(), None
+    from google.adk.memory import VertexAiMemoryBankService
+    from google.adk.sessions import VertexAiSessionService
+
+    project = os.environ.get("GOOGLE_CLOUD_PROJECT")
+    location = os.environ.get("GOOGLE_CLOUD_LOCATION")
+    return (
+        VertexAiSessionService(project=project, location=location, agent_engine_id=engine),
+        VertexAiMemoryBankService(project=project, location=location, agent_engine_id=engine),
+    )
+
+
+session_service, memory_service = services()
+runner = Runner(
+    app_name=APP_NAME,
+    agent=build_voice_agent(),
+    session_service=session_service,
+    memory_service=memory_service,
+)
 app = FastAPI(title="Munshi")
 if not owner_key():
     log.warning("MUNSHI_OWNER_KEY is not set: the owner screens are open. Local use only.")
@@ -261,3 +285,12 @@ async def talk(websocket: WebSocket) -> None:
         for task in tasks:
             task.cancel()
         REGISTRY.close(session.id)
+        if memory_service is not None:  # let Memory Bank learn from this conversation
+            try:
+                finished = await session_service.get_session(
+                    app_name=APP_NAME, user_id=shop_id, session_id=session.id
+                )
+                if finished is not None:
+                    await memory_service.add_session_to_memory(finished)
+            except Exception:
+                log.exception("could not add session %s to Memory Bank", session.id)
