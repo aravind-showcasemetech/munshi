@@ -18,6 +18,7 @@ from datetime import date, timedelta
 
 from .catalogue import Catalogue, Item, Offer
 from .ledger import Ledger, LedgerError
+from .reminders import due_list
 from .text import normalise
 
 Undo = Callable[[], None]
@@ -30,6 +31,7 @@ class Shop:
     ledger: Ledger = field(default_factory=Ledger)
     catalogue: Catalogue = field(default_factory=Catalogue)
     phone: str = ""  # the shop's own WhatsApp number, shown on its website
+    lang: str = "hi"  # default language for reminders: "hi", "te" or "en"
     sheet_id: str = ""  # the owner's Google Sheet that mirrors the credit book, if any
     visits: dict[str, int] = field(default_factory=dict)  # website visits per day, "2026-11-28"
     today: Callable[[], date] = field(default=date.today, repr=False, compare=False)
@@ -39,6 +41,7 @@ class Shop:
             "id": self.id,
             "name": self.name,
             "phone": self.phone,
+            "lang": self.lang,
             "sheet_id": self.sheet_id,
             "ledger": self.ledger.to_dict(),
             "catalogue": self.catalogue.to_dict(),
@@ -53,6 +56,7 @@ class Shop:
             ledger=Ledger.from_dict(data.get("ledger", {})),
             catalogue=Catalogue.from_dict(data.get("catalogue", {})),
             phone=data.get("phone", ""),
+            lang=data.get("lang", "hi"),
             sheet_id=data.get("sheet_id", ""),
             visits={k: int(v) for k, v in data.get("visits", {}).items()},
             today=today,
@@ -142,6 +146,33 @@ class Payment(Action):
         cid = _customer_id(self, self.customer_id, created)
         e = shop.ledger.add_payment(cid, self.amount, shop.today())
         return lambda: shop.ledger.remove_entry(e.id)
+
+
+@dataclass
+class SetReminder(Action):
+    customer_id: str | None = None
+    on: date | None = None
+
+    def key(self) -> tuple:
+        return ("reminder", self.customer_id or normalise(self.who()))
+
+    def describe(self) -> str:
+        return f"Reminder for {self.who()} on {self.on:%a %d %b}"
+
+    def apply(self, shop: Shop, created: dict[str, str]) -> Undo:
+        cid = _customer_id(self, self.customer_id, created)
+        ledger = shop.ledger
+        old = ledger.open_reminder(cid)  # one open reminder per customer: the new date wins
+        if old:
+            ledger.remove_reminder(old.id)
+        new = ledger.add_reminder(cid, self.on)
+
+        def undo() -> None:
+            ledger.remove_reminder(new.id)
+            if old:
+                ledger.reminders.append(old)
+
+        return undo
 
 
 # ---- catalogue and website actions --------------------------------------------------------------
@@ -351,22 +382,28 @@ class Desk:
 
     def snapshot(self) -> dict:
         """What the owner's screen shows."""
-        return {
-            "shop": {"id": self.shop.id, "name": self.shop.name},
-            "plan": [a.describe() for a in self.plan.actions] if self.plan else [],
-            "dues": [
-                {"customer": c.display(), "owed": owed, "due": due.isoformat() if due else None}
-                for c, owed, due in self.shop.ledger.dues()
-            ],
-            "items": [
-                {"name": i.name, "price": i.price_label(), "in_stock": i.in_stock}
-                for i in sorted(self.shop.catalogue.items.values(), key=lambda i: i.name.lower())
-            ],
-            "offers": [o.describe() for o in self.shop.catalogue.active_offers(self.shop.today())],
-            "hours": self.shop.catalogue.closed_label(),
-            "site": f"/shop/{self.shop.id}",
-            "visits_today": self.shop.visits.get(self.shop.today().isoformat(), 0),
-        }
+        return view(self.shop, self.plan)
+
+
+def view(shop: Shop, plan: Plan | None = None) -> dict:
+    today = shop.today()
+    return {
+        "shop": {"id": shop.id, "name": shop.name},
+        "plan": [a.describe() for a in plan.actions] if plan else [],
+        "dues": [
+            {"customer": c.display(), "owed": owed, "due": due.isoformat() if due else None}
+            for c, owed, due in shop.ledger.dues()
+        ],
+        "items": [
+            {"name": i.name, "price": i.price_label(), "in_stock": i.in_stock}
+            for i in sorted(shop.catalogue.items.values(), key=lambda i: i.name.lower())
+        ],
+        "offers": [o.describe() for o in shop.catalogue.active_offers(today)],
+        "hours": shop.catalogue.closed_label(),
+        "site": f"/shop/{shop.id}",
+        "reminders": due_list(shop.ledger, shop.name, shop.lang, today),
+        "visits_today": shop.visits.get(today.isoformat(), 0),
+    }
 
 
 def demo_shop(shop_id: str, today: Callable[[], date] = date.today) -> Shop:

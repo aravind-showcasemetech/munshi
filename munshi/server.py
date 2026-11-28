@@ -6,6 +6,7 @@ Server -> browser:  raw 24 kHz 16-bit PCM audio, and JSON: transcripts, the pend
                     dues ("state"), "interrupted", reply latency, and token usage per turn.
 
 Run: uvicorn munshi.server:app --port 8080   (README, "Run it")
+The package loads .env first (munshi/__init__.py), so settings are in place before the agent.
 """
 
 from __future__ import annotations
@@ -16,28 +17,22 @@ import logging
 import time
 from pathlib import Path
 
-from dotenv import load_dotenv
+from fastapi import FastAPI, Header, HTTPException, Query, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.staticfiles import StaticFiles
+from google.adk.agents import LiveRequestQueue
+from google.adk.agents.run_config import RunConfig, StreamingMode
+from google.adk.runners import Runner
+from google.adk.sessions import InMemorySessionService
+from google.genai import types
 
-load_dotenv()
-
-from fastapi import (  # noqa: E402
-    FastAPI,
-    HTTPException,  # noqa: E402
-    WebSocket,
-    WebSocketDisconnect,
-)
-from fastapi.responses import FileResponse, HTMLResponse  # noqa: E402
-from fastapi.staticfiles import StaticFiles  # noqa: E402
-from google.adk.agents import LiveRequestQueue  # noqa: E402
-from google.adk.agents.run_config import RunConfig, StreamingMode  # noqa: E402
-from google.adk.runners import Runner  # noqa: E402
-from google.adk.sessions import InMemorySessionService  # noqa: E402
-from google.genai import types  # noqa: E402
-
-from .agent import root_agent  # noqa: E402
-from .config import voice_name  # noqa: E402
-from .site import render_shop_page, valid_shop_id  # noqa: E402
-from .state import REGISTRY  # noqa: E402
+from .access import owner_allowed, owner_key
+from .agent import root_agent
+from .config import voice_name
+from .ledger import LedgerError
+from .shop import view
+from .site import render_shop_page, valid_shop_id
+from .state import REGISTRY
 
 log = logging.getLogger("munshi")
 APP_NAME = "munshi"
@@ -47,6 +42,8 @@ MIC_MIME = "audio/pcm;rate=16000"
 session_service = InMemorySessionService()
 runner = Runner(app_name=APP_NAME, agent=root_agent, session_service=session_service)
 app = FastAPI(title="Munshi")
+if not owner_key():
+    log.warning("MUNSHI_OWNER_KEY is not set: the owner screens are open. Local use only.")
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 
@@ -63,6 +60,41 @@ async def shop_page(shop_id: str) -> HTMLResponse:
         raise HTTPException(status_code=404, detail="No such shop")
     REGISTRY.record_visit(shop)
     return HTMLResponse(render_shop_page(shop, shop.today()))
+
+
+def owner_shop(shop: str, key: str | None, header_key: str | None):
+    """The shop behind an owner request, after checking the owner key."""
+    if not owner_allowed(key or header_key):
+        raise HTTPException(status_code=403, detail="Owner key needed")
+    if not valid_shop_id(shop):
+        raise HTTPException(status_code=404, detail="No such shop")
+    return REGISTRY.shop(shop)
+
+
+@app.get("/api/state")
+async def state(
+    shop: str = Query("demo"),
+    key: str | None = Query(None),
+    x_munshi_key: str | None = Header(None),
+) -> dict:
+    return view(owner_shop(shop, key, x_munshi_key))
+
+
+@app.post("/api/reminders/{reminder_id}/sent")
+async def reminder_sent(
+    reminder_id: str,
+    shop: str = Query("demo"),
+    key: str | None = Query(None),
+    x_munshi_key: str | None = Header(None),
+) -> dict:
+    """The owner tapped "Send on WhatsApp": record it so the reminder leaves today's list."""
+    s = owner_shop(shop, key, x_munshi_key)
+    try:
+        s.ledger.mark_sent(reminder_id, s.today())
+    except LedgerError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    REGISTRY.saved(s)
+    return view(s)
 
 
 @app.get("/healthz")
@@ -110,8 +142,12 @@ def usage_summary(usage: types.UsageMetadata) -> dict:
 
 @app.websocket("/ws")
 async def talk(websocket: WebSocket) -> None:
-    await websocket.accept()
+    given = websocket.query_params.get("key") or websocket.headers.get("x-munshi-key")
     shop_id = websocket.query_params.get("shop", "demo")
+    if not owner_allowed(given) or not valid_shop_id(shop_id):
+        await websocket.close(code=1008)  # policy violation: wrong key or shop id
+        return
+    await websocket.accept()
     session = await session_service.create_session(app_name=APP_NAME, user_id=shop_id)
     desk = REGISTRY.desk(session.id, shop_id)
     queue = LiveRequestQueue()

@@ -13,6 +13,7 @@ from .config import live_model
 from .state import desk_for
 from .tools import COMMON_TOOLS, KHATA_TOOLS
 from .tools_catalogue import CATALOGUE_TOOLS
+from .tools_reminders import REMINDER_TOOLS
 
 INSTRUCTION = """\
 You are Munshi, the voice clerk of a small shop in India. The owner talks to you while serving
@@ -41,6 +42,12 @@ The credit book (khata):
 - For a part payment, tell the owner what is still due.
 - "Galti ho gayi" or "undo" about something already saved: call undo_last and say what you undid.
 - For "kisne kitna dena hai" or "who owes me", call get_dues and give the top few, briefly.
+
+Reminders:
+- When the owner gives credit with a due day, also propose_reminder for that customer in the
+  same read-back ("Friday subah reminder"), unless they said not to.
+- "Ramesh ko Monday yaad dilana": propose_reminder. "Aaj kisko yaad dilana hai": reminders_today;
+  the owner sends them from the app with one tap each.
 
 The catalogue and website (what customers see on the shop's page):
 - "Paneer khatam" or "site se hata do": propose_stock with available false; "aa gaya": true.
@@ -73,7 +80,7 @@ def build_agent() -> Agent:
         model=live_model(),
         description="Voice clerk for a small shop: credit book, prices, stock and website.",
         instruction=instruction,
-        tools=[*KHATA_TOOLS, *CATALOGUE_TOOLS, *COMMON_TOOLS],
+        tools=[*KHATA_TOOLS, *CATALOGUE_TOOLS, *REMINDER_TOOLS, *COMMON_TOOLS],
         before_agent_callback=count_owner_turn,
     )
 

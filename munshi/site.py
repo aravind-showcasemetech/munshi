@@ -9,10 +9,13 @@ from __future__ import annotations
 import re
 from datetime import date
 from html import escape
+from typing import TYPE_CHECKING
 from urllib.parse import quote
 
 from .catalogue import WEEKDAY_NAMES
-from .shop import Shop
+
+if TYPE_CHECKING:
+    from .shop import Shop
 
 SHOP_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 

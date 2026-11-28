@@ -35,6 +35,8 @@ class Customer:
     id: str
     name: str
     label: str = ""  # how the owner tells two customers apart: "kirana wale", "driver"
+    phone: str = ""  # optional; without it, a reminder opens WhatsApp to pick the contact
+    lang: str = ""  # reminder language: "hi", "te" or "en"; empty uses the shop's
 
     def display(self) -> str:
         return f"{self.name} ({self.label})" if self.label else self.name
@@ -52,9 +54,18 @@ class Entry:
 
 
 @dataclass
+class Reminder:
+    id: str
+    customer_id: str
+    on: date
+    sent_on: date | None = None
+
+
+@dataclass
 class Ledger:
     customers: dict[str, Customer] = field(default_factory=dict)
     entries: list[Entry] = field(default_factory=list)
+    reminders: list[Reminder] = field(default_factory=list)
     _ids: itertools.count = field(default_factory=lambda: itertools.count(1), repr=False)
 
     def _next(self, prefix: str) -> str:
@@ -69,6 +80,14 @@ class Ledger:
                 {**asdict(e), "day": e.day.isoformat(), "due": e.due.isoformat() if e.due else None}
                 for e in self.entries
             ],
+            "reminders": [
+                {
+                    **asdict(r),
+                    "on": r.on.isoformat(),
+                    "sent_on": r.sent_on.isoformat() if r.sent_on else None,
+                }
+                for r in self.reminders
+            ],
         }
 
     @classmethod
@@ -82,7 +101,16 @@ class Ledger:
             e.day = date.fromisoformat(raw["day"])
             e.due = date.fromisoformat(raw["due"]) if raw.get("due") else None
             ledger.entries.append(e)
-        ids = [*ledger.customers, *(e.id for e in ledger.entries)]
+        for raw in data.get("reminders", []):
+            r = Reminder(**_known(Reminder, raw))
+            r.on = date.fromisoformat(raw["on"])
+            r.sent_on = date.fromisoformat(raw["sent_on"]) if raw.get("sent_on") else None
+            ledger.reminders.append(r)
+        ids = [
+            *ledger.customers,
+            *(e.id for e in ledger.entries),
+            *(r.id for r in ledger.reminders),
+        ]
         ledger._ids = itertools.count(next_id(ids))
         return ledger
 
@@ -166,6 +194,38 @@ class Ledger:
 
     def remove_entry(self, entry_id: str) -> None:
         self.entries = [e for e in self.entries if e.id != entry_id]
+
+    # ---- reminders ----------------------------------------------------------------
+
+    def add_reminder(self, customer_id: str, on: date) -> Reminder:
+        if customer_id not in self.customers:
+            raise LedgerError("Unknown customer.")
+        reminder = Reminder(self._next("r"), customer_id, on)
+        self.reminders.append(reminder)
+        return reminder
+
+    def open_reminder(self, customer_id: str) -> Reminder | None:
+        return next(
+            (r for r in self.reminders if r.customer_id == customer_id and r.sent_on is None), None
+        )
+
+    def remove_reminder(self, reminder_id: str) -> None:
+        self.reminders = [r for r in self.reminders if r.id != reminder_id]
+
+    def due_reminders(self, today: date) -> list[Reminder]:
+        """Unsent reminders for today or earlier, for customers who still owe money."""
+        return [
+            r
+            for r in sorted(self.reminders, key=lambda r: r.on)
+            if r.sent_on is None and r.on <= today and self.balance(r.customer_id) > 0
+        ]
+
+    def mark_sent(self, reminder_id: str, day: date) -> Reminder:
+        for r in self.reminders:
+            if r.id == reminder_id:
+                r.sent_on = day
+                return r
+        raise LedgerError("No such reminder.")
 
     def dues(self) -> list[tuple[Customer, int, date | None]]:
         """Everyone who owes money, soonest due first (no due date last)."""
