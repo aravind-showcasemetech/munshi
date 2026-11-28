@@ -20,8 +20,13 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect  # noqa: E402
-from fastapi.responses import FileResponse  # noqa: E402
+from fastapi import (  # noqa: E402
+    FastAPI,
+    HTTPException,  # noqa: E402
+    WebSocket,
+    WebSocketDisconnect,
+)
+from fastapi.responses import FileResponse, HTMLResponse  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 from google.adk.agents import LiveRequestQueue  # noqa: E402
 from google.adk.agents.run_config import RunConfig, StreamingMode  # noqa: E402
@@ -31,6 +36,7 @@ from google.genai import types  # noqa: E402
 
 from .agent import root_agent  # noqa: E402
 from .config import voice_name  # noqa: E402
+from .site import render_shop_page, valid_shop_id  # noqa: E402
 from .state import REGISTRY  # noqa: E402
 
 log = logging.getLogger("munshi")
@@ -47,6 +53,16 @@ app.mount("/static", StaticFiles(directory=STATIC), name="static")
 @app.get("/")
 async def index() -> FileResponse:
     return FileResponse(STATIC / "index.html")
+
+
+@app.get("/shop/{shop_id}", response_class=HTMLResponse)
+async def shop_page(shop_id: str) -> HTMLResponse:
+    """The shop's public website. Anyone may open it; it shows only what the owner published."""
+    shop = REGISTRY.find_shop(shop_id) if valid_shop_id(shop_id) else None
+    if shop is None:
+        raise HTTPException(status_code=404, detail="No such shop")
+    REGISTRY.record_visit(shop)
+    return HTMLResponse(render_shop_page(shop, shop.today()))
 
 
 @app.get("/healthz")

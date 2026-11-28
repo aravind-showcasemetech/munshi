@@ -31,6 +31,7 @@ class Shop:
     catalogue: Catalogue = field(default_factory=Catalogue)
     phone: str = ""  # the shop's own WhatsApp number, shown on its website
     sheet_id: str = ""  # the owner's Google Sheet that mirrors the credit book, if any
+    visits: dict[str, int] = field(default_factory=dict)  # website visits per day, "2026-11-28"
     today: Callable[[], date] = field(default=date.today, repr=False, compare=False)
 
     def to_dict(self) -> dict:
@@ -41,6 +42,7 @@ class Shop:
             "sheet_id": self.sheet_id,
             "ledger": self.ledger.to_dict(),
             "catalogue": self.catalogue.to_dict(),
+            "visits": dict(self.visits),
         }
 
     @classmethod
@@ -52,6 +54,7 @@ class Shop:
             catalogue=Catalogue.from_dict(data.get("catalogue", {})),
             phone=data.get("phone", ""),
             sheet_id=data.get("sheet_id", ""),
+            visits={k: int(v) for k, v in data.get("visits", {}).items()},
             today=today,
         )
 
@@ -361,6 +364,8 @@ class Desk:
             ],
             "offers": [o.describe() for o in self.shop.catalogue.active_offers(self.shop.today())],
             "hours": self.shop.catalogue.closed_label(),
+            "site": f"/shop/{self.shop.id}",
+            "visits_today": self.shop.visits.get(self.shop.today().isoformat(), 0),
         }
 
 

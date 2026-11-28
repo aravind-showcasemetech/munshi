@@ -8,6 +8,7 @@ the made-up demo shop.
 from __future__ import annotations
 
 import logging
+import time
 from collections.abc import Callable
 from datetime import date
 
@@ -31,6 +32,7 @@ class Registry:
         self.today = today
         self.shops: dict[str, Shop] = {}
         self.desks: dict[str, Desk] = {}
+        self._visits_saved_at: dict[str, float] = {}
 
     def shop(self, shop_id: str) -> Shop:
         if shop_id not in self.shops:
@@ -44,6 +46,27 @@ class Registry:
         if shop_id.startswith("demo"):
             return demo_shop(shop_id, self.today)
         return Shop(shop_id, shop_id, today=self.today)
+
+    def find_shop(self, shop_id: str) -> Shop | None:
+        """A shop that exists (or a demo shop), without creating one: for public pages."""
+        if shop_id in self.shops:
+            return self.shops[shop_id]
+        if self.store.load(shop_id) is None and not shop_id.startswith("demo"):
+            return None
+        return self.shop(shop_id)
+
+    def record_visit(self, shop: Shop, save_every: float = 60.0) -> None:
+        """Count a website visit. Stored at most once a minute per shop, so a busy page does
+        not mean a database write per visitor; a confirmed change also stores the count."""
+        day = shop.today().isoformat()
+        shop.visits[day] = shop.visits.get(day, 0) + 1
+        now = time.monotonic()
+        if now - self._visits_saved_at.get(shop.id, -save_every) >= save_every:
+            self._visits_saved_at[shop.id] = now
+            try:
+                self.store.save(shop.id, shop.to_dict())
+            except Exception:
+                log.exception("could not store website visits")
 
     def shop_ids(self) -> list[str]:
         return sorted(set(self.store.shop_ids()) | set(self.shops))
