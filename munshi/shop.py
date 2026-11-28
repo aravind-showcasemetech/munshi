@@ -11,6 +11,7 @@ model cannot propose and save in the same breath.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, timedelta
@@ -26,7 +27,26 @@ class Shop:
     id: str
     name: str
     ledger: Ledger = field(default_factory=Ledger)
+    sheet_id: str = ""  # the owner's Google Sheet that mirrors the credit book, if any
     today: Callable[[], date] = field(default=date.today, repr=False, compare=False)
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "name": self.name,
+            "sheet_id": self.sheet_id,
+            "ledger": self.ledger.to_dict(),
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict, today: Callable[[], date] = date.today) -> Shop:
+        return cls(
+            data["id"],
+            data.get("name", data["id"]),
+            ledger=Ledger.from_dict(data.get("ledger", {})),
+            sheet_id=data.get("sheet_id", ""),
+            today=today,
+        )
 
 
 # ---- actions: one staged change each, with how to describe, apply and undo it ----------------
@@ -186,9 +206,14 @@ class Desk:
             for _, undo in reversed(done):
                 undo()
             raise
+        try:
+            self.on_change(self.shop)
+        except Exception as exc:  # could not store it: take the change back, keep the plan
+            for _, undo in reversed(done):
+                undo()
+            raise LedgerError("Could not save right now. Nothing was changed; try again.") from exc
         self.history.append(done)
         self.plan = None
-        self.on_change(self.shop)
         return [text for text, _ in done]
 
     def undo(self) -> list[str]:
@@ -198,7 +223,10 @@ class Desk:
         done = self.history.pop()
         for _, undo in reversed(done):
             undo()
-        self.on_change(self.shop)
+        try:
+            self.on_change(self.shop)
+        except Exception:  # undone here; the stored copy catches up on the next save
+            logging.getLogger("munshi.shop").exception("could not store an undo")
         return [text for text, _ in done]
 
     def snapshot(self) -> dict:

@@ -5,16 +5,16 @@ import pytest
 
 os.environ.setdefault("MUNSHI_LIVE_MODEL", "test-live-model")
 
-FIXED_TODAY = None  # tests that need a fixed date set REGISTRY.today themselves
-
 
 @pytest.fixture
 def ctx():
     """A stand-in for ADK's ToolContext: the tools read session.id (the conversation) and
     session.user_id (the shop)."""
     from munshi.state import REGISTRY
+    from munshi.store import MemoryStore
 
     REGISTRY.reset()
+    REGISTRY.store = MemoryStore()  # nothing saved by one test leaks into the next
     yield SimpleNamespace(session=SimpleNamespace(id="test-session", user_id="demo-test"))
     REGISTRY.reset()
 

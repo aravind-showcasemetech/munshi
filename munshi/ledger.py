@@ -7,10 +7,23 @@ Amounts are whole rupees.
 from __future__ import annotations
 
 import itertools
-from dataclasses import dataclass, field
+import re
+from dataclasses import asdict, dataclass, field, fields
 from datetime import date
 
 from .text import match, normalise
+
+
+def _known(cls: type, raw: dict) -> dict:
+    """Only the fields this version knows, so older or newer saved data still loads."""
+    names = {f.name for f in fields(cls) if not f.name.startswith("_")}
+    return {k: v for k, v in raw.items() if k in names}
+
+
+def next_id(ids: list[str]) -> int:
+    """The next free number after ids like "c3", "e12"."""
+    numbers = [int(m.group()) for i in ids if (m := re.search(r"\d+", i))]
+    return max(numbers, default=0) + 1
 
 
 class LedgerError(ValueError):
@@ -46,6 +59,32 @@ class Ledger:
 
     def _next(self, prefix: str) -> str:
         return f"{prefix}{next(self._ids)}"
+
+    # ---- saving and loading -------------------------------------------------------
+
+    def to_dict(self) -> dict:
+        return {
+            "customers": [asdict(c) for c in self.customers.values()],
+            "entries": [
+                {**asdict(e), "day": e.day.isoformat(), "due": e.due.isoformat() if e.due else None}
+                for e in self.entries
+            ],
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict) -> Ledger:
+        ledger = cls()
+        for raw in data.get("customers", []):
+            c = Customer(**_known(Customer, raw))
+            ledger.customers[c.id] = c
+        for raw in data.get("entries", []):
+            e = Entry(**_known(Entry, raw))
+            e.day = date.fromisoformat(raw["day"])
+            e.due = date.fromisoformat(raw["due"]) if raw.get("due") else None
+            ledger.entries.append(e)
+        ids = [*ledger.customers, *(e.id for e in ledger.entries)]
+        ledger._ids = itertools.count(next_id(ids))
+        return ledger
 
     # ---- customers ----------------------------------------------------------------
 

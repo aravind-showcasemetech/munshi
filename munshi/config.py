@@ -19,3 +19,13 @@ def live_model() -> str:
 def voice_name() -> str | None:
     """Optional prebuilt voice for Munshi's replies; empty means the model's default."""
     return os.environ.get("MUNSHI_VOICE", "").strip() or None
+
+
+def store_kind() -> str:
+    """Where shops are kept: "memory" (default, lost on restart) or "firestore"."""
+    return os.environ.get("MUNSHI_STORE", "memory").strip().lower()
+
+
+def sheet_id() -> str:
+    """Optional Google Sheet id that mirrors the credit book of shops without their own sheet."""
+    return os.environ.get("MUNSHI_SHEET_ID", "").strip()
