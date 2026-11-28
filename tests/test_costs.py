@@ -37,3 +37,42 @@ def test_free_tier_and_paying_shops():
     assert busy.revenue_inr == 299 and busy.margin_inr == pytest.approx(299 - busy.ai_cost_inr)
     text = table([light, busy], plan)
     assert "| 20 | ₹354 | ₹299 |" in text and "free tier" in text
+
+
+def test_usage_is_read_from_both_kinds_of_usage_metadata():
+    """ADK hands back GenerateContentResponseUsageMetadata (candidates_*) on live events; the
+    Live API itself uses UsageMetadata (response_*). Both must give the same summary."""
+    from google.genai import types
+
+    from munshi.server import usage_summary
+
+    audio = types.MediaModality.AUDIO
+    text = types.MediaModality.TEXT
+    prompt = [
+        types.ModalityTokenCount(modality=audio, token_count=250),
+        types.ModalityTokenCount(modality=text, token_count=2000),
+    ]
+    out = [types.ModalityTokenCount(modality=audio, token_count=150)]
+    from_adk = types.GenerateContentResponseUsageMetadata(
+        prompt_token_count=2250,
+        candidates_token_count=150,
+        thoughts_token_count=300,
+        prompt_tokens_details=prompt,
+        candidates_tokens_details=out,
+    )
+    from_live = types.UsageMetadata(
+        prompt_token_count=2250,
+        response_token_count=150,
+        thoughts_token_count=300,
+        prompt_tokens_details=prompt,
+        response_tokens_details=out,
+    )
+    expected = {
+        "prompt": 2250,
+        "response": 150,
+        "thoughts": 300,
+        "prompt_by_modality": {"audio": 250, "text": 2000},
+        "response_by_modality": {"audio": 150},
+    }
+    assert usage_summary(from_adk) == expected == usage_summary(from_live)
+    assert turn_cost_usd(usage_summary(from_adk), LIST_PRICES) == pytest.approx(0.0054)

@@ -170,19 +170,31 @@ def run_config() -> RunConfig:
     )
 
 
-def usage_summary(usage: types.UsageMetadata) -> dict:
-    def by_modality(details: list[types.ModalityTokenCount] | None) -> dict:
+def usage_summary(usage) -> dict:
+    """Token counts from either usage type: the Live API's UsageMetadata (response_*) or the
+    GenerateContentResponseUsageMetadata that ADK hands back on events (candidates_*)."""
+
+    def first(*names):
+        for name in names:
+            value = getattr(usage, name, None)
+            if value is not None:
+                return value
+        return None
+
+    def by_modality(details) -> dict:
         return {
             str(d.modality.value if d.modality else "unknown").lower(): d.token_count or 0
             for d in details or []
         }
 
     return {
-        "prompt": usage.prompt_token_count or 0,
-        "response": usage.response_token_count or 0,
-        "thoughts": usage.thoughts_token_count or 0,
-        "prompt_by_modality": by_modality(usage.prompt_tokens_details),
-        "response_by_modality": by_modality(usage.response_tokens_details),
+        "prompt": first("prompt_token_count") or 0,
+        "response": first("response_token_count", "candidates_token_count") or 0,
+        "thoughts": first("thoughts_token_count") or 0,
+        "prompt_by_modality": by_modality(first("prompt_tokens_details")),
+        "response_by_modality": by_modality(
+            first("response_tokens_details", "candidates_tokens_details")
+        ),
     }
 
 
@@ -264,8 +276,13 @@ async def talk(websocket: WebSocket) -> None:
             if event.get_function_responses():
                 await send_json({"type": "state", **desk.snapshot()})
             if event.usage_metadata:
-                usage = usage_summary(event.usage_metadata)
-                turn_usd = turn_cost_usd(usage)
+                try:
+                    usage = usage_summary(event.usage_metadata)
+                    turn_usd = turn_cost_usd(usage)
+                except Exception:  # cost counting must never end the owner's conversation
+                    log.exception("could not read token usage")
+                    usage, turn_usd = None, 0.0
+            if event.usage_metadata and usage is not None:
                 spend["usd"] += turn_usd
                 spend["turns"] += 1
                 await send_json({"type": "usage", **usage})
