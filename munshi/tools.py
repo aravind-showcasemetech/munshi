@@ -10,7 +10,7 @@ from google.adk.tools import ToolContext
 
 from .dates import parse_due
 from .ledger import LedgerError
-from .shop import Credit, Desk, NewCustomer, Payment
+from .shop import Credit, Desk, NewCustomer, Payment, SetReminder
 from .state import desk_for
 from .text import normalise
 
@@ -79,9 +79,11 @@ def propose_credit(
     which: str = "",
     note: str = "",
     new_customer_label: str = "",
+    remind: bool = True,
     tool_context: ToolContext = None,
 ) -> dict:
-    """Stage credit (udhaar) given to a customer. Nothing is saved until confirm_plan.
+    """Stage credit (udhaar) given to a customer. With a due day it also stages a reminder for
+    that day, so one call covers both. Nothing is saved until confirm_plan.
 
     Args:
         customer: The customer's name as spoken.
@@ -92,6 +94,7 @@ def propose_credit(
         note: What they took, if the owner said it, such as "atta, dal".
         new_customer_label: For a new customer whose name is already in the book, how the
             owner tells them apart (ask the owner for it).
+        remind: False only if the owner says not to remind the customer.
     """
     desk = _desk(tool_context)
     ledger = desk.shop.ledger
@@ -100,34 +103,41 @@ def propose_credit(
         due_date = parse_due(due, desk.shop.today())
     except LedgerError as exc:
         return {"status": "error", "message": str(exc)}
+    remind_on = due_date if remind else None
     label = new_customer_label.strip()
     if label:
         # The owner said this is a different person with the same name: "naya Ramesh, doodh wale".
         same = [c for c in ledger.find(customer) if normalise(c.label) == normalise(label)]
         if same:
-            return _stage_credit(desk, same[0].id, rupees, due_date, note)
-        return _stage_new_customer_credit(desk, customer, label, rupees, due_date, note)
+            return _stage_credit(desk, same[0].id, rupees, due_date, note, remind_on)
+        return _stage_new_customer_credit(desk, customer, label, rupees, due_date, note, remind_on)
     matches = ledger.find(customer, which)
     if len(matches) > 1:
         return _ambiguous(customer, [c.display() for c in matches])
     if matches:
-        return _stage_credit(desk, matches[0].id, rupees, due_date, note)
-    return _stage_new_customer_credit(desk, customer, "", rupees, due_date, note)
+        return _stage_credit(desk, matches[0].id, rupees, due_date, note, remind_on)
+    return _stage_new_customer_credit(desk, customer, "", rupees, due_date, note, remind_on)
 
 
-def _stage_credit(desk: Desk, customer_id: str, rupees: int, due_date, note: str) -> dict:
+def _stage_credit(
+    desk: Desk, customer_id: str, rupees: int, due_date, note: str, remind_on=None
+) -> dict:
     c = desk.shop.ledger.customers[customer_id]
     desk.stage(Credit(c.name, c.label, c.id, rupees, due_date, note.strip()))
+    if remind_on:
+        desk.stage(SetReminder(c.name, c.label, customer_id=c.id, on=remind_on))
     return proposed(desk)
 
 
 def _stage_new_customer_credit(
-    desk: Desk, name: str, label: str, rupees: int, due_date, note: str
+    desk: Desk, name: str, label: str, rupees: int, due_date, note: str, remind_on=None
 ) -> dict:
     new = NewCustomer(name.strip(), label)
     if not desk.staged(NewCustomer, new.key()):
         desk.stage(new)
     desk.stage(Credit(new.name, label, None, rupees, due_date, note.strip()))
+    if remind_on:
+        desk.stage(SetReminder(new.name, label, customer_id=None, on=remind_on))
     result = proposed(desk)
     result["new_customer"] = True
     return result

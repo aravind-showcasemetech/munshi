@@ -82,7 +82,7 @@ def test_one_sentence_several_changes(ctx):
     tools.propose_payment("Kavita", 200, tool_context=ctx)
     owner_speaks(ctx)
     saved = tools.confirm_plan(tool_context=ctx)["saved"]
-    assert len(saved) == 2
+    assert len(saved) == 3  # credit, its Friday reminder, and the payment
     assert balance(ctx, "Ramesh", "kirana") == 500
     assert balance(ctx, "Kavita") == 1000
 
@@ -152,3 +152,23 @@ def test_a_changed_amount_still_needs_a_new_haan(ctx):
     assert refused["status"] == "waiting_for_owner"
     assert refused["instruction"].startswith("NOTHING WAS SAVED")
     assert refused["read_back"] == "Kavita: ₹300 on credit"
+
+
+def test_credit_with_a_due_day_brings_its_reminder_in_one_call(ctx):
+    owner_speaks(ctx)
+    result = tools.propose_credit("Kavita", 500, "Friday", tool_context=ctx)
+    lines = result["read_back"].split("; ")
+    assert lines[0].startswith("Kavita: ₹500 on credit, due Fri")
+    assert lines[1].startswith("Reminder for Kavita on Fri")
+
+
+def test_no_reminder_when_the_owner_says_so_or_gives_no_day(ctx):
+    owner_speaks(ctx)
+    assert (
+        "Reminder"
+        not in tools.propose_credit("Kavita", 500, "Friday", remind=False, tool_context=ctx)[
+            "read_back"
+        ]
+    )
+    tools.cancel_plan(tool_context=ctx)
+    assert "Reminder" not in tools.propose_credit("Imran", 100, tool_context=ctx)["read_back"]

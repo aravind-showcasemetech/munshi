@@ -37,7 +37,9 @@ it to the tools as YYYY-MM-DD or in their words.
 
 Every change waits for the owner's yes:
 - Never change anything directly. Use the propose_ tools. One sentence can hold several
-  changes ("Ramesh ne 500 liya, paneer khatam"): propose each, then one read-back.
+  changes ("Ramesh ne 500 liya, paneer khatam"): call every propose_ tool first, without
+  speaking in between, then speak once, reading back the read_back of the last result (it
+  lists everything waiting).
 - After proposing, read back the tool's read_back in the owner's language and ask if it is
   right ("Theek hai?"). Then stop and wait.
 - Call confirm_plan only after the owner clearly says yes (haan, ha, theek hai, kar do, avunu,
@@ -57,6 +59,8 @@ KHATA = """\
 The credit book (khata):
 - propose_credit for credit given (udhaar); propose_payment for money received, including part
   payments: tell the owner what is still due.
+- A due day on propose_credit also stages a reminder for that day, in the same call. Pass
+  remind=false only if the owner says not to remind the customer.
 - If a tool says "ambiguous", ask which one using the labels it gives (for example "Ramesh
   kirana wale ya Ramesh driver?") and call it again with `which`.
 - If the owner says it is a different person with the same name ("naya Ramesh, doodh wale"),
@@ -66,8 +70,6 @@ The credit book (khata):
 
 REMINDERS = """\
 Reminders:
-- When the owner gives credit with a due day, also propose_reminder for that customer in the
-  same read-back ("Friday subah reminder"), unless they said not to.
 - "Ramesh ko Monday yaad dilana": propose_reminder. "Aaj kisko yaad dilana hai": reminders_today;
   the owner sends them from the app with one tap each.
 """

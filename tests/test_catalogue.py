@@ -21,11 +21,12 @@ def test_the_hero_sentence_three_jobs_one_haan(ctx):
     tools.propose_credit("Ramesh", 500, "Friday", which="kirana", tool_context=ctx)
     result = cat.propose_stock("paneer", False, tool_context=ctx)
     assert "Ramesh (kirana wale): ₹500 on credit" in result["read_back"]
+    assert "Reminder for Ramesh (kirana wale) on" in result["read_back"]  # from the same call
     assert "Paneer: out of stock on the website" in result["read_back"]
     assert items(ctx)["Paneer"]["in_stock"] is True  # nothing changes before "haan"
 
-    owner_speaks(ctx)  # "haan"
-    assert len(tools.confirm_plan(tool_context=ctx)["saved"]) == 2
+    owner_speaks(ctx)  # "haan": three jobs, one confirmation
+    assert len(tools.confirm_plan(tool_context=ctx)["saved"]) == 3
     assert items(ctx)["Paneer"]["in_stock"] is False
 
     tools.undo_last(tool_context=ctx)  # "galti ho gayi": both come back
