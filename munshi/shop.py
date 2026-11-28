@@ -1,8 +1,12 @@
-"""One shop's live state: the credit book, the plan waiting for a "haan", and undo history.
+"""A shop and a desk.
 
-The confirmation rule lives here, in code, not only in the prompt: a plan proposed during
-the owner's turn N can be saved only after the owner has spoken again (turn N+1 or later).
-The model cannot save a change in the same breath it proposed it.
+Shop: what belongs to the shop and outlives a conversation (the credit book; later the
+catalogue, reminders and visits). One per shop id.
+
+Desk: one conversation with the owner: the plan waiting for "haan", the owner's turns, and undo.
+The confirmation rule lives here, in code, not only in the prompt: a plan proposed during the
+owner's turn N can be saved only after the owner has spoken again (turn N+1 or later), so the
+model cannot propose and save in the same breath.
 """
 
 from __future__ import annotations
@@ -11,34 +15,103 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
-from .ledger import Ledger, LedgerError, normalise
+from .ledger import Ledger, LedgerError
+from .text import normalise
+
+Undo = Callable[[], None]
+
+
+@dataclass
+class Shop:
+    id: str
+    name: str
+    ledger: Ledger = field(default_factory=Ledger)
+    today: Callable[[], date] = field(default=date.today, repr=False, compare=False)
+
+
+# ---- actions: one staged change each, with how to describe, apply and undo it ----------------
 
 
 @dataclass
 class Action:
-    kind: str  # "new_customer", "credit" or "payment"
-    name: str
+    """A change waiting for the owner's "haan". Subclasses say what it is and how to apply it."""
+
+    name: str = ""
     label: str = ""
-    customer_id: str | None = None  # None while the customer is new (created on save)
-    amount: int = 0
-    due: date | None = None
-    note: str = ""
-    remaining: int | None = None  # for payments: still owed afterwards
 
     def who(self) -> str:
         return f"{self.name} ({self.label})" if self.label else self.name
 
-    def key(self) -> tuple[str, str]:
-        return (self.kind, self.customer_id or normalise(self.who()))
+    def key(self) -> tuple:
+        """Two actions with the same key are the same change; the later one replaces the earlier."""
+        raise NotImplementedError
 
     def describe(self) -> str:
-        if self.kind == "new_customer":
-            return f"New customer: {self.who()}"
-        if self.kind == "credit":
-            due = f", due {self.due:%a %d %b}" if self.due else ""
-            note = f" ({self.note})" if self.note else ""
-            return f"{self.who()}: ₹{self.amount} on credit{note}{due}"
+        raise NotImplementedError
+
+    def apply(self, shop: Shop, created: dict[str, str]) -> Undo:
+        """Make the change. `created` maps new customers' names to their ids within one save."""
+        raise NotImplementedError
+
+
+@dataclass
+class NewCustomer(Action):
+    def key(self) -> tuple:
+        return ("new_customer", normalise(self.who()))
+
+    def describe(self) -> str:
+        return f"New customer: {self.who()}"
+
+    def apply(self, shop: Shop, created: dict[str, str]) -> Undo:
+        c = shop.ledger.add_customer(self.name, self.label)
+        created[normalise(self.who())] = c.id
+        return lambda: shop.ledger.remove_customer(c.id)
+
+
+def _customer_id(action: Action, customer_id: str | None, created: dict[str, str]) -> str:
+    cid = customer_id or created.get(normalise(action.who()))
+    if cid is None:
+        raise LedgerError(f"No customer for {action.who()}.")
+    return cid
+
+
+@dataclass
+class Credit(Action):
+    customer_id: str | None = None  # None while the customer is new (created in the same save)
+    amount: int = 0
+    due: date | None = None
+    note: str = ""
+
+    def key(self) -> tuple:
+        return ("credit", self.customer_id or normalise(self.who()))
+
+    def describe(self) -> str:
+        due = f", due {self.due:%a %d %b}" if self.due else ""
+        note = f" ({self.note})" if self.note else ""
+        return f"{self.who()}: ₹{self.amount} on credit{note}{due}"
+
+    def apply(self, shop: Shop, created: dict[str, str]) -> Undo:
+        cid = _customer_id(self, self.customer_id, created)
+        e = shop.ledger.add_credit(cid, self.amount, shop.today(), self.due, self.note)
+        return lambda: shop.ledger.remove_entry(e.id)
+
+
+@dataclass
+class Payment(Action):
+    customer_id: str | None = None
+    amount: int = 0
+    remaining: int = 0
+
+    def key(self) -> tuple:
+        return ("payment", self.customer_id)
+
+    def describe(self) -> str:
         return f"{self.who()} paid ₹{self.amount}, ₹{self.remaining} still due"
+
+    def apply(self, shop: Shop, created: dict[str, str]) -> Undo:
+        cid = _customer_id(self, self.customer_id, created)
+        e = shop.ledger.add_payment(cid, self.amount, shop.today())
+        return lambda: shop.ledger.remove_entry(e.id)
 
 
 @dataclass
@@ -50,44 +123,43 @@ class Plan:
         return "; ".join(a.describe() for a in self.actions)
 
 
+# ---- the desk ----------------------------------------------------------------------------------
+
+
 @dataclass
-class ShopSession:
-    shop_id: str
-    ledger: Ledger
-    today: Callable[[], date] = date.today
+class Desk:
+    session_id: str
+    shop: Shop
+    on_change: Callable[[Shop], None] = field(default=lambda shop: None, repr=False)
     owner_turn: int = 0
     plan: Plan | None = None
-    history: list[list[tuple[str, str, str]]] = field(default_factory=list)  # (kind, id, text)
-
-    # ---- staging ------------------------------------------------------------------
+    history: list[list[tuple[str, Undo]]] = field(default_factory=list, repr=False)
 
     def stage(self, action: Action) -> Plan:
-        """Add an action to the pending plan. The same kind for the same customer replaces
-        the earlier one, so "nahi, 300" corrects the amount instead of adding a second entry."""
+        """Add an action to the pending plan. The same change for the same customer or item
+        replaces the earlier one, so "nahi, 300" corrects the amount instead of adding to it."""
         if self.plan is None:
             self.plan = Plan([], self.owner_turn)
         self.plan.actions = [a for a in self.plan.actions if a.key() != action.key()]
-        if action.kind == "new_customer":
+        if isinstance(action, NewCustomer):
             self.plan.actions.insert(0, action)
         else:
             self.plan.actions.append(action)
         self.plan.owner_turn = self.owner_turn  # confirmation must come after the latest change
         return self.plan
 
-    def staged_new_customer(self, name: str) -> Action | None:
-        if not self.plan:
-            return None
-        for a in self.plan.actions:
-            if a.kind == "new_customer" and normalise(a.name) == normalise(name):
+    def staged(self, kind: type[Action], key: tuple) -> Action | None:
+        for a in self.plan.actions if self.plan else []:
+            if isinstance(a, kind) and a.key() == key:
                 return a
         return None
 
     def staged_balance(self, customer_id: str) -> int:
-        owed = self.ledger.balance(customer_id)
+        owed = self.shop.ledger.balance(customer_id)
         for a in self.plan.actions if self.plan else []:
-            if a.customer_id == customer_id and a.kind == "credit":
+            if isinstance(a, Credit) and a.customer_id == customer_id:
                 owed += a.amount
-            elif a.customer_id == customer_id and a.kind == "payment":
+            elif isinstance(a, Payment) and a.customer_id == customer_id:
                 owed -= a.amount
         return owed
 
@@ -95,8 +167,6 @@ class ShopSession:
         had = self.plan is not None
         self.plan = None
         return had
-
-    # ---- saving -------------------------------------------------------------------
 
     def can_commit(self) -> bool:
         return self.plan is not None and self.owner_turn > self.plan.owner_turn
@@ -107,82 +177,51 @@ class ShopSession:
             raise LedgerError("Nothing is waiting to be saved.")
         if not self.can_commit():
             raise LedgerError("The owner has not answered yet.")
-        done: list[tuple[str, str, str]] = []
-        created: dict[str, str] = {}  # normalised display name -> new customer id
+        done: list[tuple[str, Undo]] = []
+        created: dict[str, str] = {}
         try:
             for a in self.plan.actions:
-                if a.kind == "new_customer":
-                    c = self.ledger.add_customer(a.name, a.label)
-                    created[normalise(a.who())] = c.id
-                    done.append(("customer", c.id, a.describe()))
-                    continue
-                cid = a.customer_id or created.get(normalise(a.who()))
-                if cid is None:
-                    raise LedgerError(f"No customer for {a.who()}.")
-                if a.kind == "credit":
-                    e = self.ledger.add_credit(cid, a.amount, self.today(), a.due, a.note)
-                else:
-                    e = self.ledger.add_payment(cid, a.amount, self.today())
-                done.append(("entry", e.id, a.describe()))
+                done.append((a.describe(), a.apply(self.shop, created)))
         except LedgerError:
-            self._reverse(done)
+            for _, undo in reversed(done):
+                undo()
             raise
         self.history.append(done)
         self.plan = None
-        return [text for _, _, text in done]
-
-    def _reverse(self, done: list[tuple[str, str, str]]) -> None:
-        for kind, ref, _ in reversed(done):
-            if kind == "entry":
-                self.ledger.remove_entry(ref)
-            else:
-                self.ledger.remove_customer(ref)
+        self.on_change(self.shop)
+        return [text for text, _ in done]
 
     def undo(self) -> list[str]:
         """Reverse the last saved plan."""
         if not self.history:
             raise LedgerError("There is nothing to undo.")
         done = self.history.pop()
-        self._reverse(done)
-        return [text for _, _, text in done]
-
-    # ---- views --------------------------------------------------------------------
+        for _, undo in reversed(done):
+            undo()
+        self.on_change(self.shop)
+        return [text for text, _ in done]
 
     def snapshot(self) -> dict:
-        """What the screen shows: the pending plan and who owes what."""
+        """What the owner's screen shows."""
         return {
+            "shop": {"id": self.shop.id, "name": self.shop.name},
             "plan": [a.describe() for a in self.plan.actions] if self.plan else [],
             "dues": [
                 {"customer": c.display(), "owed": owed, "due": due.isoformat() if due else None}
-                for c, owed, due in self.ledger.dues()
+                for c, owed, due in self.shop.ledger.dues()
             ],
         }
 
 
-def demo_shop(shop_id: str, today: Callable[[], date] = date.today) -> ShopSession:
+def demo_shop(shop_id: str, today: Callable[[], date] = date.today) -> Shop:
     """A made-up kirana with two customers called Ramesh. No real people."""
-    ledger = Ledger()
-    t = today()
-    r1 = ledger.add_customer("Ramesh", "kirana wale")
-    r2 = ledger.add_customer("Ramesh", "driver")
+    shop = Shop(shop_id, "Sunita Kirana", today=today)
+    ledger, t = shop.ledger, today()
+    ledger.add_customer("Ramesh", "kirana wale")
+    driver = ledger.add_customer("Ramesh", "driver")
     kavita = ledger.add_customer("Kavita")
     imran = ledger.add_customer("Imran")
-    ledger.add_credit(r2.id, 350, t - timedelta(days=6), t, "atta, dal")
-    ledger.add_credit(kavita.id, 1200, t - timedelta(days=3), t + timedelta(days=4), "monthly ration")
+    ledger.add_credit(driver.id, 350, t - timedelta(days=6), t, "atta, dal")
+    ledger.add_credit(kavita.id, 1200, t - timedelta(days=3), t + timedelta(days=4), "ration")
     ledger.add_credit(imran.id, 350, t - timedelta(days=2), t + timedelta(days=1))
-    del r1  # known customer, nothing owed yet
-    return ShopSession(shop_id, ledger, today)
-
-
-_SHOPS: dict[str, ShopSession] = {}
-
-
-def shop_for(session_id: str) -> ShopSession:
-    """The shop behind a conversation. Day 2: a demo shop per session, kept in memory."""
-    if session_id not in _SHOPS:
-        _SHOPS[session_id] = demo_shop(session_id)
-    return _SHOPS[session_id]
-
-
-def forget(session_id: str) -> None:
-    _SHOPS.pop(session_id, None)
+    return shop

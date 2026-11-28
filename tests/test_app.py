@@ -4,7 +4,7 @@ from types import SimpleNamespace
 from fastapi.testclient import TestClient
 
 from munshi.agent import count_owner_turn, instruction, root_agent
-from munshi.shop import forget, shop_for
+from munshi.state import REGISTRY
 
 
 def test_agent_has_the_khata_tools():
@@ -17,10 +17,11 @@ def test_instruction_knows_today():
 
 
 def test_each_text_turn_counts_as_the_owner_speaking():
-    forget("turns")
-    count_owner_turn(SimpleNamespace(session=SimpleNamespace(id="turns")))
-    assert shop_for("turns").owner_turn == 1
-    forget("turns")
+    REGISTRY.reset()
+    context = SimpleNamespace(session=SimpleNamespace(id="turns", user_id="demo-turns"))
+    count_owner_turn(context)
+    assert REGISTRY.desk("turns", "demo-turns").owner_turn == 1
+    REGISTRY.reset()
 
 
 def test_web_page_is_served():

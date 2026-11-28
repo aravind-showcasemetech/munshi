@@ -5,7 +5,8 @@ from __future__ import annotations
 import re
 from datetime import date, timedelta
 
-from .ledger import LedgerError, normalise
+from .ledger import LedgerError
+from .text import normalise
 
 # English, Hindi and Telugu weekday names as they come out of speech-to-text in Latin script.
 WEEKDAYS = {
@@ -21,10 +22,19 @@ WORD_TO_WEEKDAY = {word: day for day, words in WEEKDAYS.items() for word in word
 
 # "kal" means tomorrow when it is a due date. "repu"/"ellundi" are Telugu.
 RELATIVE = {
-    "today": 0, "aaj": 0, "eeroju": 0, "ivala": 0,
-    "tomorrow": 1, "kal": 1, "repu": 1,
-    "parso": 2, "ellundi": 2,
-    "next week": 7, "agle hafte": 7, "agle week": 7, "vachhe vaaram": 7,
+    "today": 0,
+    "aaj": 0,
+    "eeroju": 0,
+    "ivala": 0,
+    "tomorrow": 1,
+    "kal": 1,
+    "repu": 1,
+    "parso": 2,
+    "ellundi": 2,
+    "next week": 7,
+    "agle hafte": 7,
+    "agle week": 7,
+    "vachhe vaaram": 7,
 }
 
 

@@ -1,10 +1,9 @@
 """The khata tools as the agent uses them, including the jury's cases: two customers with one
 name, part payments, corrections, and nothing saved without the owner's "haan"."""
 
-from conftest import owner_speaks
+from conftest import desk, owner_speaks
 
 from munshi import tools
-from munshi.shop import shop_for
 
 
 def balance(ctx, name, which=""):
@@ -32,7 +31,7 @@ def test_two_rameshes_ask_which_one(ctx):
     result = tools.propose_credit("Ramesh", 500, tool_context=ctx)
     assert result["status"] == "ambiguous"
     assert result["options"] == ["Ramesh (kirana wale)", "Ramesh (driver)"]
-    assert shop_for(ctx.session.id).plan is None
+    assert desk(ctx).plan is None
 
     owner_speaks(ctx)  # "driver wala"
     result = tools.propose_credit("Ramesh", 500, which="driver", tool_context=ctx)
@@ -111,12 +110,13 @@ def test_cancel_drops_the_plan(ctx):
 def test_unclear_inputs_are_errors_not_guesses(ctx):
     owner_speaks(ctx)
     assert tools.propose_credit("Kavita", 0, tool_context=ctx)["status"] == "error"
-    assert tools.propose_credit("Kavita", 100, "jab paisa aayega", tool_context=ctx)["status"] == "error"
+    unclear = tools.propose_credit("Kavita", 100, "jab paisa aayega", tool_context=ctx)
+    assert unclear["status"] == "error"
     assert tools.propose_payment("Nobody", 100, tool_context=ctx)["status"] == "not_found"
 
 
 def test_save_is_all_or_nothing(ctx):
-    shop = shop_for(ctx.session.id)
+    shop = desk(ctx).shop
     owner_speaks(ctx)
     tools.propose_credit("Suresh", 150, tool_context=ctx)
     shop.ledger.add_customer("Suresh")  # someone else adds Suresh first: the save must fail cleanly

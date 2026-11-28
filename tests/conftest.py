@@ -5,19 +5,27 @@ import pytest
 
 os.environ.setdefault("MUNSHI_LIVE_MODEL", "test-live-model")
 
+FIXED_TODAY = None  # tests that need a fixed date set REGISTRY.today themselves
+
 
 @pytest.fixture
 def ctx():
-    """A stand-in for ADK's ToolContext: the tools only read session.id."""
-    from munshi import shop
+    """A stand-in for ADK's ToolContext: the tools read session.id (the conversation) and
+    session.user_id (the shop)."""
+    from munshi.state import REGISTRY
 
-    session_id = "test-session"
-    shop.forget(session_id)
-    yield SimpleNamespace(session=SimpleNamespace(id=session_id))
-    shop.forget(session_id)
+    REGISTRY.reset()
+    yield SimpleNamespace(session=SimpleNamespace(id="test-session", user_id="demo-test"))
+    REGISTRY.reset()
 
 
 def owner_speaks(ctx):
-    from munshi.shop import shop_for
+    from munshi.state import desk_for
 
-    shop_for(ctx.session.id).owner_turn += 1
+    desk_for(ctx).owner_turn += 1
+
+
+def desk(ctx):
+    from munshi.state import desk_for
+
+    return desk_for(ctx)

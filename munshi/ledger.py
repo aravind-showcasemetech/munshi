@@ -6,24 +6,15 @@ Amounts are whole rupees.
 
 from __future__ import annotations
 
-import difflib
 import itertools
-import re
-import unicodedata
 from dataclasses import dataclass, field
 from datetime import date
 
+from .text import match, normalise
+
 
 class LedgerError(ValueError):
-    """A change the credit book refuses (bad amount, unknown customer, paying more than owed)."""
-
-
-def normalise(text: str) -> str:
-    """Lower-case, strip accents and punctuation, collapse spaces: 'Ramesh-ji ' -> 'ramesh ji'."""
-    text = unicodedata.normalize("NFKD", text)
-    text = "".join(ch for ch in text if not unicodedata.combining(ch))
-    text = re.sub(r"[^\w\s]", " ", text.lower())
-    return re.sub(r"\s+", " ", text).strip()
+    """A change the shop refuses (bad amount, unknown customer, paying more than owed)."""
 
 
 @dataclass
@@ -78,22 +69,14 @@ class Ledger:
     def find(self, name: str, which: str = "") -> list[Customer]:
         """Customers matching a spoken name, narrowed by a label hint when the owner gives one.
 
-        Exact matches (after normalising) win; otherwise close spellings count, so a
-        transcription of 'Rames' still finds 'Ramesh'. Never guesses between two people.
+        Never guesses between two people: both come back, and the owner is asked.
         """
-        wanted = normalise(name)
-        if not wanted:
-            return []
-        exact = [c for c in self.customers.values() if normalise(c.name) == wanted]
-        if not exact:
-            exact = [
-                c
-                for c in self.customers.values()
-                if difflib.SequenceMatcher(None, normalise(c.name), wanted).ratio() >= 0.8
-            ]
+        exact = match(self.customers.values(), name, lambda c: c.name)
         hint = normalise(which)
         if hint and len(exact) > 1:
-            narrowed = [c for c in exact if hint in normalise(c.label) or normalise(c.label) in hint]
+            narrowed = [
+                c for c in exact if hint in normalise(c.label) or normalise(c.label) in hint
+            ]
             if narrowed:
                 return narrowed
         return exact
@@ -124,8 +107,9 @@ class Ledger:
         if not isinstance(amount, int) or amount <= 0:
             raise LedgerError("The amount must be a whole number of rupees above zero.")
 
-    def add_credit(self, customer_id: str, amount: int, day: date, due: date | None = None,
-                   note: str = "") -> Entry:
+    def add_credit(
+        self, customer_id: str, amount: int, day: date, due: date | None = None, note: str = ""
+    ) -> Entry:
         self._check(customer_id, amount)
         entry = Entry(self._next("e"), customer_id, "credit", amount, day, due, note.strip())
         self.entries.append(entry)

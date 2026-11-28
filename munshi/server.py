@@ -31,7 +31,7 @@ from google.genai import types  # noqa: E402
 
 from .agent import root_agent  # noqa: E402
 from .config import voice_name  # noqa: E402
-from .shop import forget, shop_for  # noqa: E402
+from .state import REGISTRY  # noqa: E402
 
 log = logging.getLogger("munshi")
 APP_NAME = "munshi"
@@ -70,14 +70,18 @@ def run_config() -> RunConfig:
             voice_config=types.VoiceConfig(
                 prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=voice)
             )
-        ) if voice else None,
+        )
+        if voice
+        else None,
     )
 
 
 def usage_summary(usage: types.UsageMetadata) -> dict:
     def by_modality(details: list[types.ModalityTokenCount] | None) -> dict:
-        return {str(d.modality.value if d.modality else "unknown").lower(): d.token_count or 0
-                for d in details or []}
+        return {
+            str(d.modality.value if d.modality else "unknown").lower(): d.token_count or 0
+            for d in details or []
+        }
 
     return {
         "prompt": usage.prompt_token_count or 0,
@@ -93,7 +97,7 @@ async def talk(websocket: WebSocket) -> None:
     await websocket.accept()
     shop_id = websocket.query_params.get("shop", "demo")
     session = await session_service.create_session(app_name=APP_NAME, user_id=shop_id)
-    shop = shop_for(session.id)
+    desk = REGISTRY.desk(session.id, shop_id)
     queue = LiveRequestQueue()
     timing = {"released_at": None, "first_audio_sent": True}
 
@@ -110,29 +114,44 @@ async def talk(websocket: WebSocket) -> None:
                 continue
             data = json.loads(message.get("text") or "{}")
             if data.get("type") == "start":
-                shop.owner_turn += 1  # the owner spoke: a pending plan may now be confirmed
+                desk.owner_turn += 1  # the owner spoke: a pending plan may now be confirmed
                 queue.send_activity_start()
             elif data.get("type") == "end":
                 queue.send_activity_end()
                 timing.update(released_at=time.perf_counter(), first_audio_sent=False)
             elif data.get("type") == "text" and data.get("text", "").strip():
-                shop.owner_turn += 1
+                desk.owner_turn += 1
                 timing.update(released_at=time.perf_counter(), first_audio_sent=False)
-                queue.send_content(types.Content(role="user", parts=[types.Part(text=data["text"])]))
+                text = types.Content(role="user", parts=[types.Part(text=data["text"])])
+                queue.send_content(text)
 
     async def downstream() -> None:
-        await send_json({"type": "state", **shop.snapshot()})
-        async for event in runner.run_live(user_id=shop_id, session_id=session.id,
-                                           live_request_queue=queue, run_config=run_config()):
+        await send_json({"type": "state", **desk.snapshot()})
+        async for event in runner.run_live(
+            user_id=shop_id,
+            session_id=session.id,
+            live_request_queue=queue,
+            run_config=run_config(),
+        ):
             if event.interrupted:
                 await send_json({"type": "interrupted"})
             if event.input_transcription and event.input_transcription.text:
-                await send_json({"type": "owner", "text": event.input_transcription.text,
-                                 "final": bool(event.input_transcription.finished)})
+                await send_json(
+                    {
+                        "type": "owner",
+                        "text": event.input_transcription.text,
+                        "final": bool(event.input_transcription.finished),
+                    }
+                )
             if event.output_transcription and event.output_transcription.text:
-                await send_json({"type": "munshi", "text": event.output_transcription.text,
-                                 "final": bool(event.output_transcription.finished)})
-            for part in (event.content.parts if event.content and event.content.parts else []):
+                await send_json(
+                    {
+                        "type": "munshi",
+                        "text": event.output_transcription.text,
+                        "final": bool(event.output_transcription.finished),
+                    }
+                )
+            for part in event.content.parts if event.content and event.content.parts else []:
                 blob = part.inline_data
                 if blob and blob.data and (blob.mime_type or "").startswith("audio/pcm"):
                     if not timing["first_audio_sent"] and timing["released_at"] is not None:
@@ -141,9 +160,10 @@ async def talk(websocket: WebSocket) -> None:
                         await send_json({"type": "latency", "ms": ms})
                     await websocket.send_bytes(blob.data)
             if event.get_function_calls():
-                await send_json({"type": "tool", "names": [c.name for c in event.get_function_calls()]})
+                names = [c.name for c in event.get_function_calls()]
+                await send_json({"type": "tool", "names": names})
             if event.get_function_responses():
-                await send_json({"type": "state", **shop.snapshot()})
+                await send_json({"type": "state", **desk.snapshot()})
             if event.usage_metadata:
                 await send_json({"type": "usage", **usage_summary(event.usage_metadata)})
             if event.turn_complete:
@@ -155,7 +175,9 @@ async def talk(websocket: WebSocket) -> None:
         except Exception:
             # Details go to the server log only; the phone gets a plain message.
             log.exception("live session %s failed", session.id)
-            await send_json({"type": "error", "message": "Munshi can't reach the model. Check the server log."})
+            await send_json(
+                {"type": "error", "message": "Munshi can't reach the model. Check the server log."}
+            )
             raise
 
     tasks = [asyncio.create_task(upstream()), asyncio.create_task(downstream_or_report())]
@@ -168,4 +190,4 @@ async def talk(websocket: WebSocket) -> None:
         queue.close()
         for task in tasks:
             task.cancel()
-        forget(session.id)
+        REGISTRY.close(session.id)

@@ -1,5 +1,5 @@
 """The khata tools Munshi's agent can call. Every change is staged first and saved only by
-confirm_plan, after the owner has said yes (enforced in shop.ShopSession, not just asked for).
+confirm_plan, after the owner has said yes (enforced in shop.Desk, not just asked for).
 
 Each tool returns a small dict with a "status" the model reads, and never raises.
 """
@@ -9,12 +9,14 @@ from __future__ import annotations
 from google.adk.tools import ToolContext
 
 from .dates import parse_due
-from .ledger import LedgerError, normalise
-from .shop import Action, ShopSession, shop_for
+from .ledger import LedgerError
+from .shop import Credit, Desk, NewCustomer, Payment
+from .state import desk_for
+from .text import normalise
 
 
-def _shop(tool_context: ToolContext) -> ShopSession:
-    return shop_for(tool_context.session.id)
+def _desk(tool_context: ToolContext) -> Desk:
+    return desk_for(tool_context)
 
 
 def _rupees(amount: float | int) -> int:
@@ -29,18 +31,22 @@ def _ambiguous(name: str, options: list[str]) -> dict:
         "status": "ambiguous",
         "options": options,
         "instruction": f"There is more than one {name}. Ask the owner which one, using these "
-        "labels, then call the tool again with `which` set to their answer. If the owner says it "
-        "is someone new, call propose_credit with new_customer_label set to how they describe them.",
+        "labels, then call the tool again with `which` set to their answer. If the owner says "
+        "it is someone new, call propose_credit with new_customer_label set to how they "
+        "describe them.",
     }
 
 
-def _proposed(shop: ShopSession) -> dict:
+def proposed(desk: Desk) -> dict:
     return {
         "status": "proposed",
-        "read_back": shop.plan.read_back() if shop.plan else "",
+        "read_back": desk.plan.read_back() if desk.plan else "",
         "instruction": "Read this back to the owner in their language, briefly, and ask if it is "
         "right. Do not call confirm_plan until the owner says yes in a new turn.",
     }
+
+
+# ---- khata -------------------------------------------------------------------------------------
 
 
 def find_customer(name: str, which: str = "", tool_context: ToolContext = None) -> dict:
@@ -50,71 +56,86 @@ def find_customer(name: str, which: str = "", tool_context: ToolContext = None) 
         name: The customer's name as spoken, for example "Ramesh".
         which: Optional words the owner used to say which one, for example "driver".
     """
-    shop = _shop(tool_context)
-    matches = shop.ledger.find(name, which)
+    ledger = _desk(tool_context).shop.ledger
+    matches = ledger.find(name, which)
     if not matches:
         return {"status": "not_found", "name": name}
     if len(matches) > 1:
         return _ambiguous(name, [c.display() for c in matches])
     c = matches[0]
-    due = shop.ledger.due_date(c.id)
-    return {"status": "found", "customer": c.display(), "owed": shop.ledger.balance(c.id),
-            "due": due.isoformat() if due else None}
+    due = ledger.due_date(c.id)
+    return {
+        "status": "found",
+        "customer": c.display(),
+        "owed": ledger.balance(c.id),
+        "due": due.isoformat() if due else None,
+    }
 
 
-def propose_credit(customer: str, amount: int, due: str = "", which: str = "", note: str = "",
-                   new_customer_label: str = "", tool_context: ToolContext = None) -> dict:
+def propose_credit(
+    customer: str,
+    amount: int,
+    due: str = "",
+    which: str = "",
+    note: str = "",
+    new_customer_label: str = "",
+    tool_context: ToolContext = None,
+) -> dict:
     """Stage credit (udhaar) given to a customer. Nothing is saved until confirm_plan.
 
     Args:
         customer: The customer's name as spoken.
         amount: Rupees given on credit, a whole number.
-        due: When they will pay, as YYYY-MM-DD or the owner's words ("Friday", "kal"). Empty if not said.
+        due: When they will pay, as YYYY-MM-DD or the owner's words ("Friday", "kal").
+            Empty if not said.
         which: Words that tell two customers with the same name apart, such as "driver".
         note: What they took, if the owner said it, such as "atta, dal".
         new_customer_label: For a new customer whose name is already in the book, how the
             owner tells them apart (ask the owner for it).
     """
-    shop = _shop(tool_context)
+    desk = _desk(tool_context)
+    ledger = desk.shop.ledger
     try:
         rupees = _rupees(amount)
-        due_date = parse_due(due, shop.today())
+        due_date = parse_due(due, desk.shop.today())
     except LedgerError as exc:
         return {"status": "error", "message": str(exc)}
     label = new_customer_label.strip()
     if label:
         # The owner said this is a different person with the same name: "naya Ramesh, doodh wale".
-        same = [c for c in shop.ledger.find(customer) if normalise(c.label) == normalise(label)]
+        same = [c for c in ledger.find(customer) if normalise(c.label) == normalise(label)]
         if same:
-            return _stage_credit(shop, same[0].id, rupees, due_date, note)
-        return _stage_new_customer_credit(shop, customer, label, rupees, due_date, note)
-    matches = shop.ledger.find(customer, which)
+            return _stage_credit(desk, same[0].id, rupees, due_date, note)
+        return _stage_new_customer_credit(desk, customer, label, rupees, due_date, note)
+    matches = ledger.find(customer, which)
     if len(matches) > 1:
         return _ambiguous(customer, [c.display() for c in matches])
     if matches:
-        return _stage_credit(shop, matches[0].id, rupees, due_date, note)
-    return _stage_new_customer_credit(shop, customer, "", rupees, due_date, note)
+        return _stage_credit(desk, matches[0].id, rupees, due_date, note)
+    return _stage_new_customer_credit(desk, customer, "", rupees, due_date, note)
 
 
-def _stage_credit(shop: ShopSession, customer_id: str, rupees: int, due_date, note: str) -> dict:
-    c = shop.ledger.customers[customer_id]
-    shop.stage(Action("credit", c.name, c.label, c.id, rupees, due_date, note.strip()))
-    return _proposed(shop)
+def _stage_credit(desk: Desk, customer_id: str, rupees: int, due_date, note: str) -> dict:
+    c = desk.shop.ledger.customers[customer_id]
+    desk.stage(Credit(c.name, c.label, c.id, rupees, due_date, note.strip()))
+    return proposed(desk)
 
 
-def _stage_new_customer_credit(shop: ShopSession, name: str, label: str, rupees: int, due_date,
-                               note: str) -> dict:
-    name = name.strip()
-    if not shop.staged_new_customer(name):
-        shop.stage(Action("new_customer", name, label))
-    shop.stage(Action("credit", name, label, None, rupees, due_date, note.strip()))
-    result = _proposed(shop)
+def _stage_new_customer_credit(
+    desk: Desk, name: str, label: str, rupees: int, due_date, note: str
+) -> dict:
+    new = NewCustomer(name.strip(), label)
+    if not desk.staged(NewCustomer, new.key()):
+        desk.stage(new)
+    desk.stage(Credit(new.name, label, None, rupees, due_date, note.strip()))
+    result = proposed(desk)
     result["new_customer"] = True
     return result
 
 
-def propose_payment(customer: str, amount: int, which: str = "",
-                    tool_context: ToolContext = None) -> dict:
+def propose_payment(
+    customer: str, amount: int, which: str = "", tool_context: ToolContext = None
+) -> dict:
     """Stage money a customer paid back, in full or in part. Nothing is saved until confirm_plan.
 
     Args:
@@ -122,54 +143,31 @@ def propose_payment(customer: str, amount: int, which: str = "",
         amount: Rupees received, a whole number.
         which: Words that tell two customers with the same name apart.
     """
-    shop = _shop(tool_context)
+    desk = _desk(tool_context)
     try:
         rupees = _rupees(amount)
     except LedgerError as exc:
         return {"status": "error", "message": str(exc)}
-    matches = shop.ledger.find(customer, which)
+    matches = desk.shop.ledger.find(customer, which)
     if not matches:
-        return {"status": "not_found", "name": customer,
-                "instruction": "No such customer owes money. Ask the owner to check the name."}
+        return {
+            "status": "not_found",
+            "name": customer,
+            "instruction": "No such customer owes money. Ask the owner to check the name.",
+        }
     if len(matches) > 1:
         return _ambiguous(customer, [c.display() for c in matches])
     c = matches[0]
-    owed = shop.staged_balance(c.id)
+    owed = desk.staged_balance(c.id)
     if rupees > owed:
-        return {"status": "more_than_owed", "customer": c.display(), "owed": owed,
-                "instruction": "Tell the owner how much is owed and ask what they meant."}
-    shop.stage(Action("payment", c.name, c.label, c.id, rupees, remaining=owed - rupees))
-    return _proposed(shop)
-
-
-def confirm_plan(tool_context: ToolContext = None) -> dict:
-    """Save the pending changes. Call only after the owner clearly said yes (haan, theek hai,
-    avunu, sare, yes) in reply to your read-back."""
-    shop = _shop(tool_context)
-    if shop.plan is None:
-        return {"status": "nothing_pending"}
-    if not shop.can_commit():
-        return {"status": "waiting_for_owner",
-                "instruction": "The owner has not answered the read-back yet. Wait for them."}
-    try:
-        saved = shop.commit()
-    except LedgerError as exc:
-        return {"status": "error", "message": str(exc)}
-    return {"status": "saved", "saved": saved}
-
-
-def cancel_plan(tool_context: ToolContext = None) -> dict:
-    """Drop the pending changes, for example when the owner says no or wants to start over."""
-    return {"status": "cancelled" if _shop(tool_context).cancel() else "nothing_pending"}
-
-
-def undo_last(tool_context: ToolContext = None) -> dict:
-    """Reverse the last saved change, when the owner says it was a mistake ("galti ho gayi")."""
-    try:
-        undone = _shop(tool_context).undo()
-    except LedgerError as exc:
-        return {"status": "error", "message": str(exc)}
-    return {"status": "undone", "undone": undone}
+        return {
+            "status": "more_than_owed",
+            "customer": c.display(),
+            "owed": owed,
+            "instruction": "Tell the owner how much is owed and ask what they meant.",
+        }
+    desk.stage(Payment(c.name, c.label, c.id, rupees, owed - rupees))
+    return proposed(desk)
 
 
 def get_dues(customer: str = "", which: str = "", tool_context: ToolContext = None) -> dict:
@@ -179,12 +177,46 @@ def get_dues(customer: str = "", which: str = "", tool_context: ToolContext = No
         customer: Optional name. Empty means everyone who owes money.
         which: Words that tell two customers with the same name apart.
     """
-    shop = _shop(tool_context)
     if customer.strip():
         return find_customer(customer, which, tool_context)
-    rows = shop.snapshot()["dues"]
+    rows = _desk(tool_context).snapshot()["dues"]
     return {"status": "ok", "total": sum(r["owed"] for r in rows), "dues": rows}
 
 
-KHATA_TOOLS = [find_customer, propose_credit, propose_payment, confirm_plan, cancel_plan,
-               undo_last, get_dues]
+# ---- saving, cancelling, undoing: shared by every specialist ------------------------------------
+
+
+def confirm_plan(tool_context: ToolContext = None) -> dict:
+    """Save the pending changes. Call only after the owner clearly said yes (haan, theek hai,
+    avunu, sare, yes) in reply to your read-back."""
+    desk = _desk(tool_context)
+    if desk.plan is None:
+        return {"status": "nothing_pending"}
+    if not desk.can_commit():
+        return {
+            "status": "waiting_for_owner",
+            "instruction": "The owner has not answered the read-back yet. Wait for them.",
+        }
+    try:
+        saved = desk.commit()
+    except LedgerError as exc:
+        return {"status": "error", "message": str(exc)}
+    return {"status": "saved", "saved": saved}
+
+
+def cancel_plan(tool_context: ToolContext = None) -> dict:
+    """Drop the pending changes, for example when the owner says no or wants to start over."""
+    return {"status": "cancelled" if _desk(tool_context).cancel() else "nothing_pending"}
+
+
+def undo_last(tool_context: ToolContext = None) -> dict:
+    """Reverse the last saved change, when the owner says it was a mistake ("galti ho gayi")."""
+    try:
+        undone = _desk(tool_context).undo()
+    except LedgerError as exc:
+        return {"status": "error", "message": str(exc)}
+    return {"status": "undone", "undone": undone}
+
+
+KHATA_TOOLS = [find_customer, propose_credit, propose_payment, get_dues]
+COMMON_TOOLS = [confirm_plan, cancel_plan, undo_last]

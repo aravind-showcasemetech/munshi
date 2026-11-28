@@ -10,8 +10,8 @@ from google.adk.agents.callback_context import CallbackContext
 from google.adk.agents.readonly_context import ReadonlyContext
 
 from .config import live_model
-from .shop import shop_for
-from .tools import KHATA_TOOLS
+from .state import desk_for
+from .tools import COMMON_TOOLS, KHATA_TOOLS
 
 INSTRUCTION = """\
 You are Munshi, the voice clerk of a small shop in India. The owner talks to you while serving
@@ -54,7 +54,7 @@ def instruction(context: ReadonlyContext) -> str:
 def count_owner_turn(callback_context: CallbackContext) -> None:
     """In text mode every message is a new turn. In voice mode the server counts each press of
     the talk button instead (server.py), and this runs once when the session starts."""
-    shop_for(callback_context.session.id).owner_turn += 1
+    desk_for(callback_context).owner_turn += 1
     return None
 
 
@@ -64,7 +64,7 @@ def build_agent() -> Agent:
         model=live_model(),
         description="Voice clerk for a small shop: credit book, payments, dues.",
         instruction=instruction,
-        tools=list(KHATA_TOOLS),
+        tools=[*KHATA_TOOLS, *COMMON_TOOLS],
         before_agent_callback=count_owner_turn,
     )
 
