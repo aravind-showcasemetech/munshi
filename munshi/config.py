@@ -44,3 +44,13 @@ def store_kind() -> str:
 def sheet_id() -> str:
     """Optional Google Sheet id that mirrors the credit book of shops without their own sheet."""
     return os.environ.get("MUNSHI_SHEET_ID", "").strip()
+
+
+def context_tokens() -> tuple[int, int]:
+    """How much of the call Gemini re-reads on every reply. Once the conversation passes the
+    first number of tokens, the oldest turns are dropped down to the second. The khata lives
+    in the tools, not in the conversation, so Munshi only needs the last few exchanges.
+    Without this, every reply re-reads the whole call, and cost grows with every turn."""
+    trigger = int(os.environ.get("MUNSHI_CONTEXT_TRIGGER_TOKENS", "6000"))
+    target = int(os.environ.get("MUNSHI_CONTEXT_TARGET_TOKENS", "3500"))
+    return trigger, target

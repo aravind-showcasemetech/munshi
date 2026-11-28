@@ -60,7 +60,7 @@ function handle(m) {
     case "result": return result(m);
     case "error": failed = true; return setStatus(m.message, "off");
     case "latency": { const b = $("latency"); b.hidden = false; b.textContent = `Reply in ${(m.ms / 1000).toFixed(1)} s`; return; }
-    case "cost": { const b = $("cost"); b.hidden = false; b.dataset.rupees = "1"; b.textContent = `₹${m.session_inr.toFixed(2)} this session`; return; }
+    case "cost": { const b = $("cost"); b.hidden = false; b.dataset.rupees = "1"; b.textContent = `₹${m.action_inr.toFixed(2)} this request · ₹${m.session_inr.toFixed(2)} session`; return; }
     case "usage": {
       if ($("cost").dataset.rupees) return;
       tokens += m.prompt + m.response;

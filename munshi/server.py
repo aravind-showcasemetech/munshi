@@ -30,7 +30,7 @@ from google.genai import types
 
 from .access import owner_allowed, owner_key, task_allowed
 from .agent import build_voice_agent
-from .config import agent_engine_id, voice_name
+from .config import agent_engine_id, context_tokens, voice_name
 from .costs import turn_cost_usd, usd_inr
 from .ledger import LedgerError
 from .shop import view
@@ -161,7 +161,16 @@ def clean_transcript(text: str) -> str:
 
 def run_config() -> RunConfig:
     voice = voice_name()
+    trigger, target = context_tokens()
     return RunConfig(
+        # Keep only the recent part of the call in front of the model: every reply re-reads
+        # this context, so an uncapped call gets dearer with every turn (config.context_tokens).
+        context_window_compression=types.ContextWindowCompressionConfig(
+            trigger_tokens=trigger,
+            sliding_window=types.SlidingWindow(target_tokens=target),
+        )
+        if trigger > 0
+        else None,
         streaming_mode=StreamingMode.BIDI,
         response_modalities=[types.Modality.AUDIO],
         # Hold-to-talk: the button marks when the owner speaks, so shop noise between presses
@@ -221,7 +230,7 @@ async def talk(websocket: WebSocket) -> None:
     desk = REGISTRY.desk(session.id, shop_id)
     queue = LiveRequestQueue()
     timing = {"released_at": None, "first_audio_sent": True}
-    spend = {"usd": 0.0, "turns": 0}  # this conversation's estimated AI cost
+    spend = {"usd": 0.0, "turns": 0, "action_usd": 0.0}  # estimated AI cost
 
     async def send_json(payload: dict) -> None:
         await websocket.send_text(json.dumps(payload, ensure_ascii=False))
@@ -237,12 +246,14 @@ async def talk(websocket: WebSocket) -> None:
             data = json.loads(message.get("text") or "{}")
             if data.get("type") == "start":
                 desk.owner_turn += 1  # the owner spoke: a pending plan may now be confirmed
+                spend["action_usd"] = 0.0
                 queue.send_activity_start()
             elif data.get("type") == "end":
                 queue.send_activity_end()
                 timing.update(released_at=time.perf_counter(), first_audio_sent=False)
             elif data.get("type") == "text" and data.get("text", "").strip():
                 desk.owner_turn += 1
+                spend["action_usd"] = 0.0
                 timing.update(released_at=time.perf_counter(), first_audio_sent=False)
                 text = types.Content(role="user", parts=[types.Part(text=data["text"])])
                 queue.send_content(text)
@@ -297,6 +308,7 @@ async def talk(websocket: WebSocket) -> None:
                     usage, turn_usd = None, 0.0
             if event.usage_metadata and usage is not None:
                 spend["usd"] += turn_usd
+                spend["action_usd"] += turn_usd
                 spend["turns"] += 1
                 await send_json({"type": "usage", **usage})
                 await send_json(
@@ -305,6 +317,7 @@ async def talk(websocket: WebSocket) -> None:
                         "turn_usd": turn_usd,
                         "session_usd": spend["usd"],
                         "session_inr": spend["usd"] * usd_inr(),
+                        "action_inr": spend["action_usd"] * usd_inr(),
                         "owner_turns": desk.owner_turn,
                     }
                 )

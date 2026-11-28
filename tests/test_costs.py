@@ -76,3 +76,12 @@ def test_usage_is_read_from_both_kinds_of_usage_metadata():
     }
     assert usage_summary(from_adk) == expected == usage_summary(from_live)
     assert turn_cost_usd(usage_summary(from_adk), LIST_PRICES) == pytest.approx(0.0054)
+
+
+def test_calls_keep_only_recent_context_so_cost_does_not_grow_every_turn(monkeypatch):
+    from munshi.server import run_config
+
+    cfg = run_config().context_window_compression
+    assert cfg.trigger_tokens == 6000 and cfg.sliding_window.target_tokens == 3500
+    monkeypatch.setenv("MUNSHI_CONTEXT_TRIGGER_TOKENS", "0")  # can be switched off
+    assert run_config().context_window_compression is None
