@@ -196,6 +196,9 @@ async function startMic() {
 
 // ---------- playback: Munshi's 24 kHz voice ----------
 function play(buffer) {
+  // While the owner holds the button the mic is open: playing Munshi now would be heard by
+  // the mic and sent back as if the owner had said it. Drop the audio; the words still show.
+  if (holding) return;
   if (!playCtx) playCtx = new AudioContext({ sampleRate: 24000 });
   const pcm = new Int16Array(buffer);
   const audio = playCtx.createBuffer(1, pcm.length, 24000);

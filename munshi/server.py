@@ -155,7 +155,8 @@ NON_SPEECH = re.compile(r"<[^>]*>|\{[^}]*\}")
 def clean_transcript(text: str) -> str:
     """Drop the markers the transcription puts in for silence and pauses ("<no speech>",
     "{pause}"), so they never show up as words on the owner's screen."""
-    return NON_SPEECH.sub("", text).strip()
+    text = NON_SPEECH.sub("", text).strip()
+    return text if re.search(r"\w", text) else ""  # "..." alone is not speech
 
 
 def run_config() -> RunConfig:
@@ -284,6 +285,13 @@ async def talk(websocket: WebSocket) -> None:
                 try:
                     usage = usage_summary(event.usage_metadata)
                     turn_usd = turn_cost_usd(usage)
+                    log.info(
+                        "usage prompt=%s response=%s thoughts=%s cost_usd=%.5f",
+                        usage["prompt_by_modality"] or usage["prompt"],
+                        usage["response_by_modality"] or usage["response"],
+                        usage["thoughts"],
+                        turn_usd,
+                    )
                 except Exception:  # cost counting must never end the owner's conversation
                     log.exception("could not read token usage")
                     usage, turn_usd = None, 0.0
