@@ -19,6 +19,7 @@ from datetime import date, timedelta
 from .catalogue import Catalogue, Item, Offer
 from .ledger import Ledger, LedgerError
 from .reminders import due_list
+from .summary import day_summary
 from .text import normalise
 
 Undo = Callable[[], None]
@@ -34,6 +35,7 @@ class Shop:
     lang: str = "hi"  # default language for reminders: "hi", "te" or "en"
     sheet_id: str = ""  # the owner's Google Sheet that mirrors the credit book, if any
     visits: dict[str, int] = field(default_factory=dict)  # website visits per day, "2026-11-28"
+    summaries: dict[str, dict] = field(default_factory=dict)  # nightly summaries, last 30 days
     today: Callable[[], date] = field(default=date.today, repr=False, compare=False)
 
     def to_dict(self) -> dict:
@@ -46,6 +48,7 @@ class Shop:
             "ledger": self.ledger.to_dict(),
             "catalogue": self.catalogue.to_dict(),
             "visits": dict(self.visits),
+            "summaries": dict(self.summaries),
         }
 
     @classmethod
@@ -59,6 +62,7 @@ class Shop:
             lang=data.get("lang", "hi"),
             sheet_id=data.get("sheet_id", ""),
             visits={k: int(v) for k, v in data.get("visits", {}).items()},
+            summaries=dict(data.get("summaries", {})),
             today=today,
         )
 
@@ -403,6 +407,7 @@ def view(shop: Shop, plan: Plan | None = None) -> dict:
         "site": f"/shop/{shop.id}",
         "reminders": due_list(shop.ledger, shop.name, shop.lang, today),
         "visits_today": shop.visits.get(today.isoformat(), 0),
+        "today": day_summary(shop, today),
     }
 
 

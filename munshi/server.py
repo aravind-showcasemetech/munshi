@@ -26,13 +26,14 @@ from google.adk.runners import Runner
 from google.adk.sessions import InMemorySessionService
 from google.genai import types
 
-from .access import owner_allowed, owner_key
+from .access import owner_allowed, owner_key, task_allowed
 from .agent import root_agent
 from .config import voice_name
 from .ledger import LedgerError
 from .shop import view
 from .site import render_shop_page, valid_shop_id
 from .state import REGISTRY
+from .summary import day_summary
 
 log = logging.getLogger("munshi")
 APP_NAME = "munshi"
@@ -95,6 +96,23 @@ async def reminder_sent(
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     REGISTRY.saved(s)
     return view(s)
+
+
+@app.post("/tasks/daily")
+async def daily(x_munshi_task_token: str | None = Header(None)) -> dict:
+    """Nightly job (Cloud Scheduler): store each shop's summary for the day, keep 30 days."""
+    if not task_allowed(x_munshi_task_token):
+        raise HTTPException(status_code=403, detail="Task token needed")
+    done = 0
+    for shop_id in REGISTRY.shop_ids():
+        shop = REGISTRY.shop(shop_id)
+        today = shop.today()
+        shop.summaries[today.isoformat()] = day_summary(shop, today)
+        for old in sorted(shop.summaries)[:-30]:
+            del shop.summaries[old]
+        REGISTRY.saved(shop)
+        done += 1
+    return {"shops": done}
 
 
 @app.get("/healthz")

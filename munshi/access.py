@@ -19,6 +19,15 @@ def owner_key() -> str:
     return os.environ.get("MUNSHI_OWNER_KEY", "").strip()
 
 
+def task_allowed(given: str | None) -> bool:
+    """The nightly job's token (MUNSHI_TASK_TOKEN). Without one set, the job is refused:
+    unlike the owner screens, this endpoint is never open."""
+    expected = os.environ.get("MUNSHI_TASK_TOKEN", "").strip()
+    if not expected:
+        return False
+    return secrets.compare_digest((given or "").encode(), expected.encode())
+
+
 def owner_allowed(given: str | None) -> bool:
     expected = owner_key()
     if not expected:

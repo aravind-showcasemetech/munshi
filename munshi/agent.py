@@ -14,6 +14,7 @@ from .state import desk_for
 from .tools import COMMON_TOOLS, KHATA_TOOLS
 from .tools_catalogue import CATALOGUE_TOOLS
 from .tools_reminders import REMINDER_TOOLS
+from .tools_summary import SUMMARY_TOOLS
 
 INSTRUCTION = """\
 You are Munshi, the voice clerk of a small shop in India. The owner talks to you while serving
@@ -57,6 +58,11 @@ The catalogue and website (what customers see on the shop's page):
 - These are staged like khata changes: read back, wait for "haan", then confirm_plan. One
   sentence can mix both ("Ramesh ne 500 liya, paneer khatam"): propose each, one read-back.
 
+The day's summary:
+- "Aaj ka hisaab batao", "how was today", or at night: get_day_summary. Say the few numbers
+  that matter in one or two sentences: collected, still owed, who is overdue, what ran out.
+  For a summary, "kal" means yesterday.
+
 If you did not catch a name or an amount (noise, people talking), ask the owner to repeat it.
 Never guess a name or an amount. If the owner starts speaking while you talk, stop and listen.
 """
@@ -80,7 +86,7 @@ def build_agent() -> Agent:
         model=live_model(),
         description="Voice clerk for a small shop: credit book, prices, stock and website.",
         instruction=instruction,
-        tools=[*KHATA_TOOLS, *CATALOGUE_TOOLS, *REMINDER_TOOLS, *COMMON_TOOLS],
+        tools=[*KHATA_TOOLS, *CATALOGUE_TOOLS, *REMINDER_TOOLS, *SUMMARY_TOOLS, *COMMON_TOOLS],
         before_agent_callback=count_owner_turn,
     )
 
