@@ -316,6 +316,9 @@ class Desk:
         replaces the earlier one, so "nahi, 300" corrects the amount instead of adding to it."""
         if self.plan is None:
             self.plan = Plan([], self.owner_turn)
+        same = [a for a in self.plan.actions if a.key() == action.key()]
+        if same and same[0].describe() == action.describe():
+            return self.plan  # proposed again unchanged: the owner's answer still counts
         self.plan.actions = [a for a in self.plan.actions if a.key() != action.key()]
         if isinstance(action, NewCustomer):
             self.plan.actions.insert(0, action)

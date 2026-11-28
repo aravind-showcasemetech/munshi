@@ -15,6 +15,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 import time
 from pathlib import Path
 
@@ -148,6 +149,15 @@ async def healthz() -> dict:
     return {"ok": True}
 
 
+NON_SPEECH = re.compile(r"<[^>]*>|\{[^}]*\}")
+
+
+def clean_transcript(text: str) -> str:
+    """Drop the markers the transcription puts in for silence and pauses ("<no speech>",
+    "{pause}"), so they never show up as words on the owner's screen."""
+    return NON_SPEECH.sub("", text).strip()
+
+
 def run_config() -> RunConfig:
     voice = voice_name()
     return RunConfig(
@@ -246,22 +256,13 @@ async def talk(websocket: WebSocket) -> None:
         ):
             if event.interrupted:
                 await send_json({"type": "interrupted"})
-            if event.input_transcription and event.input_transcription.text:
-                await send_json(
-                    {
-                        "type": "owner",
-                        "text": event.input_transcription.text,
-                        "final": bool(event.input_transcription.finished),
-                    }
-                )
-            if event.output_transcription and event.output_transcription.text:
-                await send_json(
-                    {
-                        "type": "munshi",
-                        "text": event.output_transcription.text,
-                        "final": bool(event.output_transcription.finished),
-                    }
-                )
+            for who, said in (
+                ("owner", event.input_transcription),
+                ("munshi", event.output_transcription),
+            ):
+                text = clean_transcript(said.text) if said and said.text else ""
+                if text or (said and said.finished and said.text):
+                    await send_json({"type": who, "text": text, "final": bool(said.finished)})
             for part in event.content.parts if event.content and event.content.parts else []:
                 blob = part.inline_data
                 if blob and blob.data and (blob.mime_type or "").startswith("audio/pcm"):
@@ -274,6 +275,10 @@ async def talk(websocket: WebSocket) -> None:
                 names = [c.name for c in event.get_function_calls()]
                 await send_json({"type": "tool", "names": names})
             if event.get_function_responses():
+                for response in event.get_function_responses():
+                    status = (response.response or {}).get("status", "")
+                    log.info("tool %s -> %s", response.name, status)  # names and status only
+                    await send_json({"type": "result", "name": response.name, "status": status})
                 await send_json({"type": "state", **desk.snapshot()})
             if event.usage_metadata:
                 try:

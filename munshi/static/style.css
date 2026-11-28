@@ -13,6 +13,7 @@
   --top: #0F1016;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html, body { margin: 0; }
 body {
   font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -105,3 +106,5 @@ main { flex: 1; padding: 12px 16px 220px; display: grid; align-content: start; g
 .stat b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
 .stat span { color: var(--muted); font-size: 13px; }
 .stat.wide { grid-column: 1 / -1; }
+
+.chat li.note.ok { color: var(--green); font-weight: 600; }

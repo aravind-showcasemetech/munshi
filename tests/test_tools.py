@@ -130,3 +130,25 @@ def test_dues_for_everyone(ctx):
     result = tools.get_dues(tool_context=ctx)
     assert result["total"] == 350 + 1200 + 350
     assert result["dues"][0]["customer"] == "Ramesh (driver)"  # due today, so first
+
+
+def test_proposing_the_same_change_again_after_haan_still_saves(ctx):
+    """Seen on the first live run: after "haan" the model proposed the same credit again
+    before confirming. An unchanged re-proposal must not push the owner's answer back."""
+    owner_speaks(ctx)
+    tools.propose_credit("Ramesh", 500, "Friday", which="kirana", tool_context=ctx)
+    owner_speaks(ctx)  # "haan"
+    tools.propose_credit("Ramesh", 500, "Friday", which="kirana", tool_context=ctx)
+    assert tools.confirm_plan(tool_context=ctx)["status"] == "saved"
+    assert balance(ctx, "Ramesh", "kirana") == 500
+
+
+def test_a_changed_amount_still_needs_a_new_haan(ctx):
+    owner_speaks(ctx)
+    tools.propose_credit("Kavita", 500, tool_context=ctx)
+    owner_speaks(ctx)
+    tools.propose_credit("Kavita", 300, tool_context=ctx)  # changed in the same breath
+    refused = tools.confirm_plan(tool_context=ctx)
+    assert refused["status"] == "waiting_for_owner"
+    assert refused["instruction"].startswith("NOTHING WAS SAVED")
+    assert refused["read_back"] == "Kavita: ₹300 on credit"

@@ -195,7 +195,9 @@ def confirm_plan(tool_context: ToolContext = None) -> dict:
     if not desk.can_commit():
         return {
             "status": "waiting_for_owner",
-            "instruction": "The owner has not answered the read-back yet. Wait for them.",
+            "read_back": desk.plan.read_back(),
+            "instruction": "NOTHING WAS SAVED. Do not say it is saved. The owner has not "
+            "answered this read-back yet: read it back and ask them to say haan.",
         }
     try:
         saved = desk.commit()

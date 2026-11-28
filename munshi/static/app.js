@@ -57,6 +57,7 @@ function handle(m) {
     case "interrupted": stopPlayback(); bubble.munshi = null; return;
     case "turn_complete": bubble = { owner: null, munshi: null }; return;
     case "state": return render(m);
+    case "result": return result(m);
     case "error": failed = true; return setStatus(m.message, "off");
     case "latency": { const b = $("latency"); b.hidden = false; b.textContent = `Reply in ${(m.ms / 1000).toFixed(1)} s`; return; }
     case "cost": { const b = $("cost"); b.hidden = false; b.dataset.rupees = "1"; b.textContent = `₹${m.session_inr.toFixed(2)} this session`; return; }
@@ -67,8 +68,21 @@ function handle(m) {
     }
   }
 }
-function say(who, text, final) {
+// What the tools really did, so the screen tells the truth even if Munshi misspeaks.
+const RESULTS = {
+  confirm_plan: { saved: "✓ Saved", waiting_for_owner: "Not saved yet: say haan", error: "Not saved: try again", nothing_pending: "Nothing to save" },
+  cancel_plan: { cancelled: "Cancelled" },
+  undo_last: { undone: "↩ Undone", error: "Nothing to undo" },
+};
+function result(m) {
+  const text = (RESULTS[m.name] || {})[m.status];
   if (!text) return;
+  chat.appendChild(el("li", m.status === "saved" || m.status === "undone" ? "note ok" : "note", text));
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function say(who, text, final) {
+  if (!text) { if (final && bubble[who]) bubble[who] = null; return; }
   if (!bubble[who]) {
     bubble[who] = document.createElement("li");
     bubble[who].className = who;

@@ -63,3 +63,12 @@ def test_web_page_is_served():
     assert client.get("/healthz").json() == {"ok": True}
     assert "Hold to talk" in client.get("/").text
     assert client.get("/static/app.js").status_code == 200
+
+
+def test_silence_markers_never_reach_the_screen():
+    from munshi.server import clean_transcript
+
+    assert clean_transcript("<no speech>{pause}") == ""
+    assert clean_transcript("<no speech>") == ""
+    assert clean_transcript("Theek hai, {pause} save ho gaya.") == "Theek hai,  save ho gaya."
+    assert clean_transcript("Ramesh ne 500 diye") == "Ramesh ne 500 diye"
