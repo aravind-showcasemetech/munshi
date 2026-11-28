@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Munshi: a voice clerk for every small shop</title>
+<meta name="description" content="Kirana stores, tailors and salons run their credit book, prices and website by speaking in Hindi, Telugu or English. Built on Gemini Enterprise Agent Platform.">
+<meta name="theme-color" content="#0B1220">
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="/static/design.css">
+<link rel="stylesheet" href="/static/landing.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="hero">
+  <nav class="nav wrap" aria-label="Main">
+    <a class="brand" href="/" aria-label="Munshi home">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#fff"/><rect x="7" y="13" width="3" height="6" rx="1.5" fill="#0B1220"/><rect x="12" y="8.5" width="3" height="15" rx="1.5" fill="#0B1220"/><rect x="17" y="11" width="3" height="10" rx="1.5" fill="#0B1220"/><rect x="22" y="14" width="3" height="4" rx="1.5" fill="#0B1220"/><circle cx="25.5" cy="7.5" r="2.5" fill="#1A73E8"/></svg>
+      Munshi
+    </a>
+    <ul class="nav-links">
+      <li><a href="#how">How it works</a></li>
+      <li><a href="#features">Features</a></li>
+      <li><a href="#trust">Trust</a></li>
+      <li><a href="#tech">Technology</a></li>
+    </ul>
+    <a class="btn btn-primary btn-sm" href="/app?shop=demo">Open the app</a>
+  </nav>
+
+  <div class="hero-body wrap">
+    <div class="hero-copy">
+      <p class="eyebrow on-dark">Build with Google Gemini · Voice-driven workflow automation</p>
+      <h1>A voice clerk for every small shop.</h1>
+      <p class="lead">Kirana stores, tailors and salons run their credit book, prices and website just by speaking, in Hindi, Telugu or English. Munshi does the paperwork, and changes nothing until the owner says <strong>“haan”</strong>.</p>
+      <div class="hero-cta">
+        <a class="btn btn-primary" href="/app?shop=demo">Try the owner app
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </a>
+        <a class="btn btn-secondary btn-on-dark" href="/shop/demo">See a shop's website</a>
+      </div>
+      <ul class="hero-facts" aria-label="At a glance">
+        <li><strong>~1 s</strong><span>reply time in testing</span></li>
+        <li><strong>3 jobs</strong><span>from one spoken sentence</span></li>
+        <li><strong>0</strong><span>changes without a “haan”</span></li>
+      </ul>
+    </div>
+
+    <figure class="device" aria-label="Munshi on a phone, saving a sentence">
+      <div class="device-screen">
+        <div class="device-bar">
+          <span class="brand brand-sm">
+            <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#0B1220"/><rect x="7" y="13" width="3" height="6" rx="1.5" fill="#fff"/><rect x="12" y="8.5" width="3" height="15" rx="1.5" fill="#fff"/><rect x="17" y="11" width="3" height="10" rx="1.5" fill="#fff"/><rect x="22" y="14" width="3" height="4" rx="1.5" fill="#fff"/><circle cx="25.5" cy="7.5" r="2.5" fill="#1A73E8"/></svg>
+            Sunita Kirana
+          </span>
+          <span class="chip chip-success"><span class="dot"></span>Ready</span>
+        </div>
+        <ul class="chat">
+          <li class="msg owner">Ramesh kirana wale ne 500 ka saaman udhaar liya, Friday tak dega. Paneer khatam, site se hata do.</li>
+          <li class="msg munshi">Ramesh kirana wale, ₹500 udhaar, Friday tak, aur usi din reminder. Paneer website par stock khatam. Theek hai?</li>
+        </ul>
+        <div class="device-pending">
+          <p class="pending-title">Waiting for your yes</p>
+          <ul class="pending-list">
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 19V5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-2zM8 7h6"/></svg>Ramesh (kirana wale): ₹500 on credit, due Fri</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 21h4"/></svg>Reminder on Friday</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 9l1-5h16l1 5M4 9v11h16V9M9 20v-6h6v6"/></svg>Paneer: out of stock on the website</li>
+          </ul>
+          <div class="device-actions">
+            <span class="btn btn-primary btn-sm">Haan, save</span>
+            <span class="btn btn-secondary btn-sm">Cancel</span>
+          </div>
+        </div>
+      </div>
+    </figure>
+  </div>
+</header>
+
+<main id="main">
+  <section class="band" aria-labelledby="problem-h">
+    <div class="wrap">
+      <p class="eyebrow">The problem</p>
+      <h2 id="problem-h">India's small shops run on memory, a notebook and WhatsApp.</h2>
+      <div class="grid-3">
+        <article class="card stat">
+          <p class="stat-num">6.3 crore</p>
+          <p>MSMEs in India, over 99% of them micro enterprises.</p>
+          <p class="source">NSS 73rd round, cited by the Ministry of MSME</p>
+        </article>
+        <article class="card stat">
+          <p class="stat-num">Udhaar</p>
+          <p>Credit is written in a notebook, or not at all. Without a reminder on time, money quietly goes missing.</p>
+        </article>
+        <article class="card stat">
+          <p class="stat-num">Forms</p>
+          <p>Every app wants tapping and typing, in English menus, one app per job. The owner is serving customers.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="how" class="band band-alt" aria-labelledby="how-h">
+    <div class="wrap">
+      <p class="eyebrow">How it works</p>
+      <h2 id="how-h">Speak once. Check once. Done everywhere.</h2>
+      <ol class="steps">
+        <li class="card step">
+          <span class="step-num">1</span>
+          <h3>Speak, the way you talk</h3>
+          <p>Tap the mic and say it in Hindi, Telugu, English or a mix. The words appear as you speak.</p>
+        </li>
+        <li class="card step">
+          <span class="step-num">2</span>
+          <h3>Munshi reads it back</h3>
+          <p>One sentence becomes a short list of changes: the credit, its reminder, the stock. Two customers called Ramesh? Munshi asks which one.</p>
+        </li>
+        <li class="card step">
+          <span class="step-num">3</span>
+          <h3>Say “haan”</h3>
+          <p>Only then is anything saved: the credit book, the reminder and the shop's website, all at once. Changed your mind? “Galti ho gayi” undoes it.</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="features" class="band" aria-labelledby="features-h">
+    <div class="wrap">
+      <p class="eyebrow">What Munshi handles</p>
+      <h2 id="features-h">The daily paperwork of a shop, by voice.</h2>
+      <div class="grid-3 features">
+        <article class="card feature">
+          <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 19V5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-2zM8 7h6M8 11h6"/></svg></span>
+          <h3>Voice khata</h3>
+          <p>Credit with due dates, part payments with what is still due, and new customers, all spoken.</p>
+          <p class="say">“Imran ne 200 diye”</p>
+        </article>
+        <article class="card feature">
+          <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="8" r="4"/><circle cx="17" cy="10" r="3"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 15c3 0 6 1.5 6 5"/></svg></span>
+          <h3>Same name, no mix-ups</h3>
+          <p>Two customers called Ramesh? Munshi asks which one, and never guesses an amount it did not hear.</p>
+          <p class="say">“Kirana wale ya driver?”</p>
+        </article>
+        <article class="card feature">
+          <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 21h4"/></svg></span>
+          <h3>Reminders on WhatsApp</h3>
+          <p>On the due day, a polite message in Hindi, Telugu or English, ready to send from the owner's own WhatsApp in one tap.</p>
+          <p class="say">“Ramesh ko Friday yaad dilana”</p>
+        </article>
+        <article class="card feature">
+          <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 9l1-5h16l1 5M4 9v11h16V9M9 20v-6h6v6"/></svg></span>
+          <h3>A website that matches the shelf</h3>
+          <p>Prices, stock, offers and closing days update the shop's public page the moment the owner says yes.</p>
+          <p class="say">“Paneer khatam, site se hata do”</p>
+        </article>
+        <article class="card feature">
+          <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 3v18h18M7 15l4-4 3 3 5-6"/></svg></span>
+          <h3>The day, in two sentences</h3>
+          <p>Collected, given on credit, still owed, overdue, out of stock and website visits, read out at night.</p>
+          <p class="say">“Aaj ka hisaab batao”</p>
+        </article>
+        <article class="card feature">
+          <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg></span>
+          <h3>Undo by voice</h3>
+          <p>A wrong save comes back with one sentence, the whole change at once.</p>
+          <p class="say">“Galti ho gayi, hata do”</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="trust" class="band band-dark" aria-labelledby="trust-h">
+    <div class="wrap trust">
+      <div>
+        <p class="eyebrow on-dark">Trust by design</p>
+        <h2 id="trust-h">Nothing changes without the owner's yes, and that is enforced in code.</h2>
+        <p class="lead-sm">A change proposed in one breath can only be saved after the owner speaks again. The model cannot propose and save at once, and a hand-over between agents never counts as a yes.</p>
+      </div>
+      <ul class="trust-list">
+        <li><strong>Read back before saving</strong><span>Every amount, name and date is said back first.</span></li>
+        <li><strong>The screen tells the truth</strong><span>Each save shows its real result, whatever the voice says.</span></li>
+        <li><strong>No audio stored</strong><span>Logs carry ids, never what was said.</span></li>
+        <li><strong>Customers are never messaged by Munshi</strong><span>The owner sends every reminder from their own WhatsApp.</span></li>
+        <li><strong>The owner's data stays theirs</strong><span>Their shop's record, and a copy in their own Google Sheet.</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="tech" class="band" aria-labelledby="tech-h">
+    <div class="wrap">
+      <p class="eyebrow">Technology</p>
+      <h2 id="tech-h">Built on Gemini Enterprise Agent Platform.</h2>
+      <div class="arch" role="img" aria-label="The owner's phone streams voice to a voice gateway on Cloud Run, which runs Munshi's agents on Gemini Live API. The agents save to Firestore, the owner's Google Sheet and the shop's website.">
+        <div class="arch-node"><span class="arch-k">Owner's phone</span><span>Tap to talk, web app</span></div>
+        <div class="arch-arrow" aria-hidden="true"></div>
+        <div class="arch-node"><span class="arch-k">Voice gateway</span><span>Cloud Run</span></div>
+        <div class="arch-arrow" aria-hidden="true"></div>
+        <div class="arch-node arch-main"><span class="arch-k">Munshi agents (ADK)</span><span>Gemini Live API · root agent and four specialists · Agent Runtime</span></div>
+        <div class="arch-arrow" aria-hidden="true"></div>
+        <div class="arch-node"><span class="arch-k">Shop data</span><span>Firestore · Google Sheet · shop website</span></div>
+      </div>
+      <ul class="tech-chips" aria-label="Google Cloud services used">
+        <li class="chip chip-primary">Gemini Live API</li>
+        <li class="chip chip-primary">Agent Development Kit</li>
+        <li class="chip chip-primary">Agent Runtime</li>
+        <li class="chip chip-primary">Sessions and Memory Bank</li>
+        <li class="chip">Cloud Run</li>
+        <li class="chip">Firestore</li>
+        <li class="chip">Google Sheets API</li>
+        <li class="chip">Cloud Scheduler</li>
+        <li class="chip">Secret Manager</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="band band-alt" aria-labelledby="cta-h">
+    <div class="wrap cta card">
+      <div>
+        <h2 id="cta-h">See it with the demo shop.</h2>
+        <p>A made-up kirana with two customers called Ramesh. Try “Ramesh ne 500 ka saaman udhaar liya, Friday tak dega”.</p>
+      </div>
+      <div class="hero-cta">
+        <a class="btn btn-primary" href="/app?shop=demo">Open the owner app</a>
+        <a class="btn btn-secondary" href="/shop/demo">See the shop's website</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="wrap footer-row">
+    <span class="brand brand-sm">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#0B1220"/><rect x="7" y="13" width="3" height="6" rx="1.5" fill="#fff"/><rect x="12" y="8.5" width="3" height="15" rx="1.5" fill="#fff"/><rect x="17" y="11" width="3" height="10" rx="1.5" fill="#fff"/><rect x="22" y="14" width="3" height="4" rx="1.5" fill="#fff"/><circle cx="25.5" cy="7.5" r="2.5" fill="#1A73E8"/></svg>
+      Munshi
+    </span>
+    <p>Built by Team Showcaseme for Build with Google Gemini, presented by YourStory with support from Google Cloud, powered by Hack2skill. Prototype: demo data is made up.</p>
+  </div>
+</footer>
+</body>
+</html>

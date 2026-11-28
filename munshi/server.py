@@ -78,8 +78,20 @@ app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 
 @app.get("/")
-async def index() -> FileResponse:
-    return FileResponse(STATIC / "index.html")
+async def landing() -> FileResponse:
+    """What Munshi is: the public landing page."""
+    return FileResponse(STATIC / "landing.html")
+
+
+@app.get("/app")
+async def owner_app() -> FileResponse:
+    """The owner's app. The page itself is public; its data and voice need the owner key."""
+    return FileResponse(STATIC / "app.html")
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+async def favicon() -> FileResponse:
+    return FileResponse(STATIC / "favicon.svg", media_type="image/svg+xml")
 
 
 @app.get("/shop/{shop_id}", response_class=HTMLResponse)

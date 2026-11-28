@@ -61,8 +61,19 @@ def test_web_page_is_served():
 
     client = TestClient(app)
     assert client.get("/healthz").json() == {"ok": True}
-    assert "Hold to talk" in client.get("/").text
     assert client.get("/static/app.js").status_code == 200
+    assert client.get("/favicon.ico").headers["content-type"].startswith("image/svg")
+
+
+def test_landing_page_and_owner_app_have_their_own_addresses():
+    from munshi.server import app
+
+    client = TestClient(app)
+    landing = client.get("/").text
+    assert "A voice clerk for every small shop." in landing
+    assert 'href="/app?shop=demo"' in landing and 'href="/shop/demo"' in landing
+    assert "\u2014" not in landing  # house style: no em dashes in text people read
+    assert 'id="msg"' in client.get("/app").text or "Hold to talk" in client.get("/app").text
 
 
 def test_silence_markers_never_reach_the_screen():
