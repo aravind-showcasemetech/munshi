@@ -36,7 +36,7 @@ owner speaking.
 
 ```
 owner's phone (web app)        Cloud Run: munshi.server                Gemini Enterprise Agent Platform
- hold-to-talk 16 kHz PCM  ──►   voice gateway (WebSocket)  ──► ADK Runner.run_live ──► Gemini Live API
+ tap to talk, 16 kHz PCM  ──►   voice gateway (WebSocket)  ──► ADK Runner.run_live ──► Gemini Live API
  Munshi's voice 24 kHz    ◄──   /shop/<id> website                  └─ voice agent: every tool group
  plan, khata, tabs        ◄──   /api/state, /tasks/daily            Agent Runtime (text): root agent
                                     │                                 + khata, catalogue, reminders,
@@ -48,7 +48,8 @@ owner's phone (web app)        Cloud Run: munshi.server                Gemini En
   every specialist's tools, because handing a live call between agents adds a pause at a busy
   counter. Text (Agent Runtime, the Gemini Enterprise app, `adk web`, the evaluation) is a root
   agent that hands each request to one of four specialists. Both share tools and instructions.
-- **Hold-to-talk** with manual activity signals: shop noise between presses never reaches the
+- **Tap to talk** with manual activity signals: tap the mic, speak (the words appear in the
+  message box as Gemini hears them), then Send. Shop noise between turns never reaches the
   model and silence is never billed. Pressing while Munshi speaks interrupts it.
 - **Data**: Firestore keeps each shop; after every confirmed change the khata is rewritten to
   the owner's own Google Sheet in the background. If Firestore refuses a save, the change is
@@ -74,8 +75,9 @@ gcloud auth application-default login
 uvicorn munshi.server:app --port 8080
 ```
 
-Open http://localhost:8080 (the demo shop) and http://localhost:8080/shop/demo (its website).
-Hold the button or the space bar, speak, release. Browsers allow the microphone only on
+Open http://localhost:8080 (the landing page), http://localhost:8080/app?shop=demo (the owner
+app with the demo shop) and http://localhost:8080/shop/demo (its website). Tap the mic, speak,
+then tap Send, or type. Browsers allow the microphone only on
 localhost or HTTPS. The demo shop is made up: no real people.
 
 ## Deploy to Google Cloud
@@ -89,7 +91,7 @@ PROJECT=my-project REGION=<region> deploy/agent-runtime.sh   # text agent for Ge
 
 `setup.sh` turns on the APIs, creates Firestore in Mumbai, a service account and two random
 secrets (the owner key and the nightly job's token). The owner opens
-`<service url>/?shop=<id>&key=<owner key>`.
+`<service url>/app?shop=<id>&key=<owner key>`; the landing page is at `<service url>/`.
 
 ## Test, evaluate, benchmark
 
@@ -132,7 +134,7 @@ munshi/
   state.py, store.py, sheets.py  shops in memory, Firestore, the Google Sheet copy
   tools*.py                    what the agents can call, by specialist
   agent.py                     voice agent, text root agent and four specialists
-  server.py, static/           voice gateway, owner's screen, APIs, nightly job
+  server.py, static/           voice gateway, landing page, owner app, design system, APIs
   site.py, reminders.py, summary.py, costs.py, economics.py, bench.py, evaluation.py
 scripts/                       unit economics, voice benchmark, text evaluation
 eval/                          evaluation cases, voice test set guide

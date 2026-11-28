@@ -19,6 +19,7 @@ gcloud run deploy munshi --project "$PROJECT" --region "$REGION" --source . \
 URL=$(gcloud run services describe munshi --project "$PROJECT" --region "$REGION" \
   --format 'value(status.url)')
 echo
+echo "Landing page:   $URL/"
 echo "Shop website:   $URL/shop/demo"
-echo "Owner's screen: $URL/?shop=demo&key=<the munshi-owner-key secret>"
+echo "Owner's app:    $URL/app?shop=demo&key=<the munshi-owner-key secret>"
 echo "  (read it with: gcloud secrets versions access latest --secret munshi-owner-key --project $PROJECT)"
