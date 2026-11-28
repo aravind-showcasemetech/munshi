@@ -1,0 +1,13 @@
+.venv
+.git
+.github
+.env
+**/__pycache__
+.pytest_cache
+.ruff_cache
+tests
+eval
+scripts
+deploy
+*.md
+bench-results.csv

@@ -37,6 +37,9 @@ from .site import render_shop_page, valid_shop_id
 from .state import REGISTRY
 from .summary import day_summary
 
+logging.basicConfig(
+    level=os.environ.get("LOG_LEVEL", "INFO"), format="%(levelname)s %(name)s: %(message)s"
+)
 log = logging.getLogger("munshi")
 APP_NAME = "munshi"
 STATIC = Path(__file__).parent / "static"
