@@ -73,3 +73,8 @@ def test_silence_markers_never_reach_the_screen():
     assert clean_transcript("Theek hai, {pause} save ho gaya.") == "Theek hai,  save ho gaya."
     assert clean_transcript("Ramesh ne 500 diye") == "Ramesh ne 500 diye"
     assert clean_transcript("...") == "" and clean_transcript(" … ") == ""
+
+
+def test_instructions_ask_for_names_in_english_letters():
+    text = agent.build_voice_agent().instruction(None)
+    assert "English letters" in text and "रमेश" in text
