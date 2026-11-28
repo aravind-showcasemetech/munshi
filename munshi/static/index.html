@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0F1016">
+<meta name="robots" content="noindex">
 <title>Munshi</title>
 <link rel="stylesheet" href="/static/style.css">
 </head>
@@ -11,7 +12,7 @@
 <header class="top">
   <div>
     <h1>Munshi</h1>
-    <p class="shop">Sunita Kirana <span class="demo">demo data</span></p>
+    <p class="shop"><span id="shop-name">Your shop</span> <span id="demo" class="demo" hidden>demo data</span></p>
   </div>
   <div class="status"><span id="dot" class="dot"></span><span id="status">Connecting</span></div>
 </header>
@@ -26,16 +27,40 @@
     <ol id="chat"></ol>
   </section>
 
-  <section class="panel" aria-labelledby="dues-h">
-    <h2 id="dues-h">Khata: who owes what <span id="total" class="total"></span></h2>
-    <ul id="dues" class="dues"></ul>
+  <section class="panel">
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" data-tab="khata">Khata</button>
+      <button role="tab" aria-selected="false" data-tab="items">Items</button>
+      <button role="tab" aria-selected="false" data-tab="reminders">Reminders <span id="rem-count" class="count" hidden></span></button>
+      <button role="tab" aria-selected="false" data-tab="today">Today</button>
+    </div>
+
+    <div id="tab-khata" class="tab" role="tabpanel">
+      <p class="sum">Total due <strong id="total">₹0</strong></p>
+      <ul id="dues" class="rows"></ul>
+    </div>
+
+    <div id="tab-items" class="tab" role="tabpanel" hidden>
+      <p class="sum"><span id="hours"></span> · <a id="site-link" href="#" target="_blank" rel="noopener">Open shop website</a></p>
+      <ul id="offers" class="offers"></ul>
+      <ul id="items" class="rows"></ul>
+    </div>
+
+    <div id="tab-reminders" class="tab" role="tabpanel" hidden>
+      <ul id="reminders" class="reminders"></ul>
+    </div>
+
+    <div id="tab-today" class="tab" role="tabpanel" hidden>
+      <div id="today" class="stats"></div>
+      <button id="hear" class="ghost" type="button">Hear today's summary</button>
+    </div>
   </section>
 </main>
 
 <footer class="bottom">
   <div class="meta">
     <span id="latency" class="badge" hidden></span>
-    <span id="tokens" class="badge muted" hidden></span>
+    <span id="cost" class="badge muted" hidden></span>
   </div>
   <button id="talk" class="talk" type="button" aria-label="Hold to talk">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12z"/></svg>

@@ -1,7 +1,11 @@
-// Munshi web client: hold to talk, play Munshi's voice, show the plan and the khata.
+// Munshi web client: hold to talk, play Munshi's voice, show the plan, khata, items,
+// reminders and the day's numbers.
 "use strict";
 
 const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const SHOP = params.get("shop") || "demo";
+const KEY = params.get("key") || "";
 const talkBtn = $("talk");
 const chat = $("chat");
 let ws;
@@ -10,16 +14,23 @@ let playCtx, playAt = 0;
 const playing = new Set();
 let holding = false;
 let bubble = { owner: null, munshi: null };
-let tokens = { prompt: 0, response: 0 };
+let tokens = 0;
 let failed = false;
+
+function query(extra = {}) {
+  const q = new URLSearchParams({ shop: SHOP, ...extra });
+  if (KEY) q.set("key", KEY);
+  return q.toString();
+}
 
 // ---------- connection ----------
 function connect() {
   const proto = location.protocol === "https:" ? "wss" : "ws";
-  ws = new WebSocket(`${proto}://${location.host}/ws?shop=demo`);
+  ws = new WebSocket(`${proto}://${location.host}/ws?${query()}`);
   ws.binaryType = "arraybuffer";
   ws.onopen = () => { failed = false; setStatus("Ready", "on"); };
-  ws.onclose = () => {
+  ws.onclose = (e) => {
+    if (e.code === 1008) { failed = true; setStatus("Owner key needed in the link", "off"); return; }
     if (!failed) setStatus("Disconnected, retrying", "off");
     setTimeout(connect, failed ? 8000 : 1500);
   };
@@ -31,6 +42,13 @@ function connect() {
 function setStatus(text, cls) { $("status").textContent = text; $("dot").className = `dot ${cls || ""}`; }
 function send(obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); }
 
+async function refresh() {
+  try {
+    const res = await fetch(`/api/state?${query()}`);
+    if (res.ok) render(await res.json());
+  } catch (_) { /* the socket will bring the state when it connects */ }
+}
+
 // ---------- messages from the server ----------
 function handle(m) {
   switch (m.type) {
@@ -41,9 +59,11 @@ function handle(m) {
     case "state": return render(m);
     case "error": failed = true; return setStatus(m.message, "off");
     case "latency": { const b = $("latency"); b.hidden = false; b.textContent = `Reply in ${(m.ms / 1000).toFixed(1)} s`; return; }
+    case "cost": { const b = $("cost"); b.hidden = false; b.dataset.rupees = "1"; b.textContent = `₹${m.session_inr.toFixed(2)} this session`; return; }
     case "usage": {
-      tokens.prompt += m.prompt; tokens.response += m.response;
-      const b = $("tokens"); b.hidden = false; b.textContent = `${tokens.prompt + tokens.response} tokens`; return;
+      if ($("cost").dataset.rupees) return;
+      tokens += m.prompt + m.response;
+      const b = $("cost"); b.hidden = false; b.textContent = `${tokens} tokens`; return;
     }
   }
 }
@@ -58,21 +78,75 @@ function say(who, text, final) {
   if (final) bubble[who] = null;
   chat.scrollTop = chat.scrollHeight;
 }
-function rupees(n) { return "₹" + Number(n).toLocaleString("en-IN"); }
-function render(state) {
-  const plan = $("plan");
-  plan.replaceChildren(...(state.plan.length ? state.plan.map((t) => li(t)) : [li("Nothing waiting", "empty")]));
-  const dues = $("dues");
-  dues.replaceChildren(...state.dues.map((d) => {
-    const row = document.createElement("li");
-    const who = document.createElement("span"); who.className = "who"; who.textContent = d.customer;
-    if (d.due) { const s = document.createElement("small"); s.textContent = "due " + new Date(d.due + "T00:00").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" }); who.appendChild(s); }
-    const amt = document.createElement("span"); amt.className = "amt"; amt.textContent = rupees(d.owed);
-    row.append(who, amt); return row;
-  }));
-  $("total").textContent = state.dues.length ? rupees(state.dues.reduce((a, d) => a + d.owed, 0)) : "";
+
+// ---------- rendering ----------
+const rupees = (n) => "₹" + Number(n).toLocaleString("en-IN");
+const day = (iso) => new Date(iso + "T00:00").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function row(left, sub, right, cls) {
+  const li = el("li", cls);
+  const who = el("span", "who", left);
+  if (sub) who.appendChild(el("small", null, sub));
+  li.append(who, el("span", "amt", right));
+  return li;
 }
-function li(text, cls) { const e = document.createElement("li"); e.textContent = text; if (cls) e.className = cls; return e; }
+
+function render(s) {
+  $("shop-name").textContent = s.shop.name;
+  $("demo").hidden = !s.shop.id.startsWith("demo");
+  $("plan").replaceChildren(...(s.plan.length ? s.plan.map((t) => el("li", null, t)) : [el("li", "empty", "Nothing waiting")]));
+
+  $("total").textContent = rupees(s.dues.reduce((a, d) => a + d.owed, 0));
+  $("dues").replaceChildren(...(s.dues.length
+    ? s.dues.map((d) => row(d.customer, d.due ? "due " + day(d.due) : "", rupees(d.owed)))
+    : [el("li", "empty", "Nobody owes anything")]));
+
+  $("hours").textContent = s.hours;
+  $("site-link").href = s.site;
+  $("offers").replaceChildren(...s.offers.map((o) => el("li", null, o)));
+  $("items").replaceChildren(...s.items.map((i) => {
+    const r = row(i.name, "", i.price, i.in_stock ? "" : "out");
+    if (!i.in_stock) r.querySelector(".who").appendChild(el("span", "stock", "Out of stock"));
+    return r;
+  }));
+
+  const count = $("rem-count");
+  count.hidden = !s.reminders.length; count.textContent = s.reminders.length;
+  $("reminders").replaceChildren(...(s.reminders.length ? s.reminders.map(reminder) : [el("li", "empty", "No reminders today")]));
+
+  const t = s.today;
+  const stat = (value, label, wide) => { const d = el("div", "stat" + (wide ? " wide" : "")); d.append(el("b", null, value), el("span", null, label)); return d; };
+  $("today").replaceChildren(
+    stat(rupees(t.collected), `collected (${t.payments})`),
+    stat(rupees(t.credit_given), `given on credit (${t.credit_entries})`),
+    stat(rupees(t.total_owed), `still owed by ${t.customers_owing}`),
+    stat(String(t.website_visits), "website visits"),
+    stat(t.overdue.length ? t.overdue.map((o) => o.customer).join(", ") : "None", "overdue", true),
+    stat(t.out_of_stock.length ? t.out_of_stock.join(", ") : "Nothing", "out of stock", true),
+  );
+}
+
+function reminder(r) {
+  const li = el("li");
+  const head = el("div", "head"); head.append(el("span", null, r.customer), el("span", null, rupees(r.owed)));
+  const wa = el("a", "wa", "Send on WhatsApp"); wa.href = r.link; wa.target = "_blank"; wa.rel = "noopener";
+  const done = el("button", "ghost", "Mark sent"); done.type = "button";
+  const markSent = async () => {
+    const res = await fetch(`/api/reminders/${encodeURIComponent(r.id)}/sent?${query()}`, { method: "POST" });
+    if (res.ok) render(await res.json());
+  };
+  wa.addEventListener("click", () => setTimeout(markSent, 800));
+  done.addEventListener("click", markSent);
+  const actions = el("div", "actions"); actions.append(wa, done);
+  li.append(head, el("p", null, r.text), actions);
+  return li;
+}
+
+document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => {
+  document.querySelectorAll(".tabs button").forEach((x) => x.setAttribute("aria-selected", String(x === b)));
+  document.querySelectorAll(".tab").forEach((t) => { t.hidden = t.id !== `tab-${b.dataset.tab}`; });
+}));
+$("hear").addEventListener("click", () => { stopPlayback(); say("owner", "Aaj ka hisaab batao", true); send({ type: "text", text: "Aaj ka hisaab batao" }); });
 
 // ---------- microphone: 16 kHz 16-bit PCM, only while the button is held ----------
 const WORKLET = `
@@ -152,4 +226,5 @@ $("typed").addEventListener("submit", (e) => {
   stopPlayback(); say("owner", text, true); send({ type: "text", text }); $("typed-text").value = "";
 });
 
+refresh();
 connect();
