@@ -3,74 +3,108 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0F1016">
+<meta name="theme-color" content="#FFFFFF">
 <meta name="robots" content="noindex">
-<title>Munshi</title>
-<link rel="stylesheet" href="/static/style.css">
+<title>Munshi · Owner app</title>
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="/static/design.css">
+<link rel="stylesheet" href="/static/app.css">
 </head>
-<body>
-<header class="top">
-  <div>
-    <h1>Munshi</h1>
-    <p class="shop"><span id="shop-name">Your shop</span> <span id="demo" class="demo" hidden>demo data</span></p>
+<body class="app">
+<header class="appbar">
+  <a class="brand" href="/" aria-label="Munshi home">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#0B1220"/><rect x="7" y="13" width="3" height="6" rx="1.5" fill="#fff"/><rect x="12" y="8.5" width="3" height="15" rx="1.5" fill="#fff"/><rect x="17" y="11" width="3" height="10" rx="1.5" fill="#fff"/><rect x="22" y="14" width="3" height="4" rx="1.5" fill="#fff"/><circle cx="25.5" cy="7.5" r="2.5" fill="#1A73E8"/></svg>
+    <span class="brand-word">Munshi</span>
+  </a>
+  <div class="shop">
+    <span id="shop-name" class="shop-name">Your shop</span>
+    <span id="demo" class="chip chip-warning" hidden>Demo data</span>
   </div>
-  <div class="status"><span id="dot" class="dot"></span><span id="status">Connecting</span></div>
+  <div class="appbar-right">
+    <span id="status" class="chip chip-warning" role="status"><span class="dot"></span><span id="status-text">Connecting</span></span>
+    <a id="site-link" class="btn btn-secondary btn-sm" href="#" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 9l1-5h16l1 5M4 9v11h16V9M9 20v-6h6v6"/></svg>
+      <span class="hide-sm">Shop website</span>
+    </a>
+  </div>
 </header>
 
-<main>
-  <section class="panel" aria-labelledby="plan-h">
-    <h2 id="plan-h">Waiting for "haan"</h2>
-    <ul id="plan" class="plan"><li class="empty">Nothing waiting</li></ul>
+<div id="access" class="access-wrap" hidden>
+  <section class="card access" role="alert">
+    <h1>This app needs an access link</h1>
+    <p>The owner's app is private. Open it with the link that includes your access key, or ask Team Showcaseme for one.</p>
+    <a class="btn btn-secondary" href="/">Back to the Munshi page</a>
+  </section>
+</div>
+
+<main class="workspace" id="workspace">
+  <section class="card convo" aria-labelledby="convo-h">
+    <div class="convo-head">
+      <h1 id="convo-h">Talk to Munshi</h1>
+      <div class="metrics">
+        <span id="latency" class="chip" hidden></span>
+        <span id="cost" class="chip" hidden></span>
+      </div>
+    </div>
+    <ol id="chat" class="chat" aria-live="polite" aria-label="Conversation"></ol>
+    <form id="composer" class="composer" autocomplete="off">
+      <div class="field">
+        <span id="listening" class="listening" hidden><span class="rec"></span>Listening</span>
+        <textarea id="msg" rows="1" placeholder="Type, or tap the mic" aria-label="Message to Munshi"></textarea>
+      </div>
+      <button id="mic" type="button" class="icon-btn mic" aria-label="Start speaking" aria-pressed="false">
+        <svg class="i-mic" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12z"/></svg>
+        <svg class="i-stop" viewBox="0 0 24 24" aria-hidden="true"><rect fill="currentColor" x="7" y="7" width="10" height="10" rx="2"/></svg>
+      </button>
+      <button id="send" type="submit" class="icon-btn send" aria-label="Send" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </button>
+    </form>
+    <p id="hint" class="hint">Tap the mic, speak, then tap Send. Or type.</p>
   </section>
 
-  <section class="panel chat" aria-label="Conversation">
-    <ol id="chat"></ol>
+  <section id="pending-card" class="card pending is-empty" aria-labelledby="pending-h">
+    <div class="card-head">
+      <h2 id="pending-h">Waiting for your yes</h2>
+      <span id="pending-count" class="chip chip-primary" hidden></span>
+    </div>
+    <ul id="plan" class="pending-list"></ul>
+    <p id="plan-empty" class="empty">Nothing waiting. Changes show here before they are saved.</p>
+    <div id="plan-actions" class="pending-actions" hidden>
+      <button id="yes" type="button" class="btn btn-primary">Haan, save</button>
+      <button id="no" type="button" class="btn btn-secondary">Cancel</button>
+    </div>
   </section>
 
-  <section class="panel">
-    <div class="tabs" role="tablist">
-      <button role="tab" aria-selected="true" data-tab="khata">Khata</button>
-      <button role="tab" aria-selected="false" data-tab="items">Items</button>
-      <button role="tab" aria-selected="false" data-tab="reminders">Reminders <span id="rem-count" class="count" hidden></span></button>
-      <button role="tab" aria-selected="false" data-tab="today">Today</button>
+  <section class="card panel" aria-label="Shop">
+    <div class="tabs" role="tablist" aria-label="Shop">
+      <button role="tab" id="t-khata" aria-controls="tab-khata" aria-selected="true">Khata</button>
+      <button role="tab" id="t-items" aria-controls="tab-items" aria-selected="false" tabindex="-1">Items</button>
+      <button role="tab" id="t-reminders" aria-controls="tab-reminders" aria-selected="false" tabindex="-1">Reminders <span id="rem-count" class="count" hidden></span></button>
+      <button role="tab" id="t-today" aria-controls="tab-today" aria-selected="false" tabindex="-1">Today</button>
     </div>
 
-    <div id="tab-khata" class="tab" role="tabpanel">
-      <p class="sum">Total due <strong id="total">₹0</strong></p>
+    <div id="tab-khata" class="tab" role="tabpanel" aria-labelledby="t-khata">
+      <div class="panel-sum"><span>Total due</span><strong id="total">₹0</strong></div>
       <ul id="dues" class="rows"></ul>
     </div>
-
-    <div id="tab-items" class="tab" role="tabpanel" hidden>
-      <p class="sum"><span id="hours"></span> · <a id="site-link" href="#" target="_blank" rel="noopener">Open shop website</a></p>
+    <div id="tab-items" class="tab" role="tabpanel" aria-labelledby="t-items" hidden>
+      <div class="panel-sum"><span id="hours"></span></div>
       <ul id="offers" class="offers"></ul>
       <ul id="items" class="rows"></ul>
     </div>
-
-    <div id="tab-reminders" class="tab" role="tabpanel" hidden>
+    <div id="tab-reminders" class="tab" role="tabpanel" aria-labelledby="t-reminders" hidden>
       <ul id="reminders" class="reminders"></ul>
     </div>
-
-    <div id="tab-today" class="tab" role="tabpanel" hidden>
+    <div id="tab-today" class="tab" role="tabpanel" aria-labelledby="t-today" hidden>
       <div id="today" class="stats"></div>
-      <button id="hear" class="ghost" type="button">Hear today's summary</button>
+      <button id="hear" type="button" class="btn btn-secondary">Hear today's summary</button>
     </div>
   </section>
 </main>
-
-<footer class="bottom">
-  <div class="meta">
-    <span id="latency" class="badge" hidden></span>
-    <span id="cost" class="badge muted" hidden></span>
-  </div>
-  <button id="talk" class="talk" type="button" aria-label="Hold to talk">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12z"/></svg>
-  </button>
-  <p id="hint" class="hint">Hold to talk. Release when done.</p>
-  <form id="typed" class="typed">
-    <input id="typed-text" type="text" placeholder="Or type: Ramesh ne 200 diye" autocomplete="off">
-    <button type="submit">Send</button>
-  </form>
-</footer>
 <script src="/static/app.js"></script>
 </body>
 </html>
