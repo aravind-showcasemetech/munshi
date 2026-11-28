@@ -124,9 +124,15 @@ def count_owner_turn(callback_context: CallbackContext) -> None:
 
 
 def build_voice_agent() -> Agent:
+    return build_single_agent(live_model())
+
+
+def build_single_agent(model: str) -> Agent:
+    """One agent with every tool group: the voice agent's shape, with any model (the text
+    evaluation runs it with the text model to test the same instructions)."""
     return Agent(
         name="munshi",
-        model=live_model(),
+        model=model,
         description="Voice clerk for a small shop: credit book, reminders, prices, stock, website.",
         instruction=_instruction(BASICS, KHATA, REMINDERS, CATALOGUE, SUMMARY),
         tools=[*KHATA_TOOLS, *REMINDER_TOOLS, *CATALOGUE_TOOLS, *SUMMARY_TOOLS, *COMMON_TOOLS],
