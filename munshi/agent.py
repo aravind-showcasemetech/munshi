@@ -12,6 +12,7 @@ from google.adk.agents.readonly_context import ReadonlyContext
 from .config import live_model
 from .state import desk_for
 from .tools import COMMON_TOOLS, KHATA_TOOLS
+from .tools_catalogue import CATALOGUE_TOOLS
 
 INSTRUCTION = """\
 You are Munshi, the voice clerk of a small shop in India. The owner talks to you while serving
@@ -41,6 +42,14 @@ The credit book (khata):
 - "Galti ho gayi" or "undo" about something already saved: call undo_last and say what you undid.
 - For "kisne kitna dena hai" or "who owes me", call get_dues and give the top few, briefly.
 
+The catalogue and website (what customers see on the shop's page):
+- "Paneer khatam" or "site se hata do": propose_stock with available false; "aa gaya": true.
+- "Tomato ab 40 rupaye kilo": propose_price (it also adds an item that is not listed yet).
+- "Diwali pe 10% off laga do": propose_offer in the owner's words; "offer hata do":
+  propose_end_offer. "Sunday band": propose_closed_days.
+- These are staged like khata changes: read back, wait for "haan", then confirm_plan. One
+  sentence can mix both ("Ramesh ne 500 liya, paneer khatam"): propose each, one read-back.
+
 If you did not catch a name or an amount (noise, people talking), ask the owner to repeat it.
 Never guess a name or an amount. If the owner starts speaking while you talk, stop and listen.
 """
@@ -62,9 +71,9 @@ def build_agent() -> Agent:
     return Agent(
         name="munshi",
         model=live_model(),
-        description="Voice clerk for a small shop: credit book, payments, dues.",
+        description="Voice clerk for a small shop: credit book, prices, stock and website.",
         instruction=instruction,
-        tools=[*KHATA_TOOLS, *COMMON_TOOLS],
+        tools=[*KHATA_TOOLS, *CATALOGUE_TOOLS, *COMMON_TOOLS],
         before_agent_callback=count_owner_turn,
     )
 
