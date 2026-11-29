@@ -1,0 +1,7 @@
+# What the text agent needs on Agent Runtime: `adk deploy agent_engine` packages this folder
+# with this file. The pins match ../requirements.txt (tests/test_deploy.py checks).
+google-adk==2.15.1
+google-api-python-client==2.202.0
+google-cloud-firestore==2.34.1
+google-genai==2.34.0
+python-dotenv==1.2.4

@@ -96,9 +96,11 @@ localhost or HTTPS. The demo shop is made up: no real people.
 PROJECT=my-project REGION=asia-south1 deploy/setup.sh
 PROJECT=my-project LIVE_MODEL=<live model id> MODEL_LOCATION=<its region> deploy/cloud-run.sh
 PROJECT=my-project deploy/scheduler.sh                 # nightly summary at 21:30 IST
-PROJECT=my-project REGION=<region> deploy/agent-runtime.sh   # text agent for Gemini Enterprise
+PROJECT=my-project REGION=us-central1 deploy/agent-runtime.sh   # text agent for Gemini Enterprise
 ```
 
+`agent-runtime.sh` reads the deployed agent's settings from `.env.agent-runtime` (git-ignored;
+the script lists what goes in it) and its dependencies from `munshi/requirements.txt`.
 `setup.sh` turns on the APIs, creates Firestore in Mumbai, a service account and two random
 secrets (the owner key and the nightly job's token). The owner opens
 `<service url>/app?shop=<id>&key=<owner key>`; the landing page is at `<service url>/`.

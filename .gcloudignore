@@ -11,3 +11,4 @@ deploy/
 scripts/
 *.md
 .ruff_cache/
+munshi_tmp*/
