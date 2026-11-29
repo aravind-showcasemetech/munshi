@@ -300,6 +300,36 @@ nav { margin: 0 auto; }
 .footer { padding: 32px 0 48px; background: var(--paper); border-top: 1px solid #E5DECF; }
 .footer-row { display: flex; align-items: center; gap: 24px; color: var(--muted); font-size: 14px; }
 
+/* ---- the demo video (only when MUNSHI_DEMO_VIDEO is set) ---- */
+.link-play { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); font-weight: 700; text-decoration: none; }
+.link-play:hover { color: var(--stamp); }
+.play-dot { width: 34px; height: 34px; border-radius: 50%; border: 2px solid currentColor; position: relative; flex: none; }
+.play-dot::after { content: ""; position: absolute; left: 12px; top: 9px; border-left: 11px solid currentColor; border-top: 6.5px solid transparent; border-bottom: 6.5px solid transparent; }
+.demo { background: var(--paper); border-top: 1px solid #ECE6D8; }
+.demo-inner { display: grid; gap: clamp(24px, 4svh, 40px); }
+.demo-head { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 64px; align-items: end; }
+.demo-head .kicker { grid-column: 1 / -1; margin-bottom: 0; }
+.demo-lead { font-size: 18px; line-height: 1.6; color: var(--muted); max-width: 520px; }
+.player {
+  position: relative; aspect-ratio: 16 / 9; justify-self: center; border-radius: 24px; overflow: hidden;
+  width: min(100%, calc((100vh - 360px) * 16 / 9)); width: min(100%, calc((100svh - 360px) * 16 / 9));
+  background: var(--ink); box-shadow: 0 30px 60px rgba(11, 18, 32, .18);
+}
+.player iframe, .player-video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #000; }
+.player-poster {
+  position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 18px;
+  color: #fff; text-decoration: none; text-align: center;
+  background:
+    linear-gradient(to right, transparent 64px, rgba(240, 169, 183, .35) 64px 66px, transparent 66px),
+    repeating-linear-gradient(to bottom, transparent 0 47px, rgba(255, 255, 255, .06) 47px 48px),
+    var(--ink);
+}
+.player-btn { width: 88px; height: 88px; border-radius: 50%; display: grid; place-items: center; background: var(--stamp); box-shadow: 0 0 0 12px rgba(140, 42, 60, .25); transition: transform .2s ease; }
+.player-btn svg { width: 38px; height: 38px; margin-left: 5px; }
+.player-poster:hover .player-btn, .player-poster:focus-visible .player-btn { transform: scale(1.06); }
+.player-label { display: grid; gap: 6px; font-size: 20px; font-weight: 800; letter-spacing: -0.01em; }
+.player-label small { font-family: var(--mono); font-size: 12px; font-weight: 500; color: #A7B1C6; letter-spacing: .02em; }
+
 /* ---- tablets ---- */
 @media (max-width: 1000px) {
   .hero-grid, .problem-grid, .trust-grid { grid-template-columns: 1fr; gap: 48px; }
@@ -310,6 +340,8 @@ nav { margin: 0 auto; }
   .flow { grid-template-columns: 1fr 1fr; }
   .flow li::after { display: none; }
   .stack-card { grid-template-columns: 1fr; gap: 32px; align-content: center; }
+  .demo-head { grid-template-columns: 1fr; }
+  .player { width: 100%; }
 }
 
 /* ---- phones: the pinned phone sits at the top, each step fills the rest of the screen ---- */
@@ -388,6 +420,10 @@ nav { margin: 0 auto; }
   .rules b { font-size: 16px; }
   .rules p { font-size: 14px; }
   .footer-row { flex-direction: column; align-items: flex-start; }
+  .player { border-radius: 16px; }
+  .player-btn { width: 64px; height: 64px; }
+  .player-btn svg { width: 28px; height: 28px; }
+  .player-label { font-size: 17px; }
 }
 
 /* ---- people who prefer less motion get the same page, still ---- */

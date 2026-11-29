@@ -36,6 +36,12 @@ def voice_name() -> str | None:
     return os.environ.get("MUNSHI_VOICE", "").strip() or None
 
 
+def demo_video() -> str:
+    """Optional demo video for the landing page: a YouTube link or id, or an https link to an
+    .mp4 or .webm file. Empty means the page shows no demo (munshi/landing.py)."""
+    return os.environ.get("MUNSHI_DEMO_VIDEO", "").strip()
+
+
 def store_kind() -> str:
     """Where shops are kept: "memory" (default, lost on restart), "file" (JSON files on this
     computer, MUNSHI_DATA_DIR) or "firestore"."""

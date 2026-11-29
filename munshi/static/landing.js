@@ -38,3 +38,18 @@ if (stamp && "IntersectionObserver" in window) {
 } else if (stamp) {
   stamp.classList.add("in");
 }
+
+// The demo video: the poster is a plain link to YouTube; with this script the video plays in
+// place instead, from youtube-nocookie.com, and nothing loads from YouTube before the click.
+document.querySelectorAll(".player-poster[data-youtube]").forEach((poster) => {
+  poster.addEventListener("click", (event) => {
+    event.preventDefault();
+    const id = encodeURIComponent(poster.dataset.youtube);
+    const frame = document.createElement("iframe");
+    frame.src = `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0`;
+    frame.title = "Munshi demo video";
+    frame.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+    frame.allowFullscreen = true;
+    poster.replaceWith(frame);
+  });
+});

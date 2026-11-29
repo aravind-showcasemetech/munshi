@@ -45,8 +45,9 @@ from .access import (
     task_allowed,
 )
 from .agent import build_voice_agent
-from .config import agent_engine_id, context_tokens, voice_name
+from .config import agent_engine_id, context_tokens, demo_video, voice_name
 from .costs import turn_cost_usd, usd_inr
+from .landing import render_landing
 from .ledger import LedgerError
 from .shop import view
 from .site import render_shop_page, valid_shop_id
@@ -94,10 +95,10 @@ if not owner_key():
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 
-@app.get("/")
-async def landing() -> FileResponse:
-    """What Munshi is: the public landing page."""
-    return FileResponse(STATIC / "landing.html")
+@app.get("/", response_class=HTMLResponse)
+async def landing() -> HTMLResponse:
+    """What Munshi is: the public landing page, with the demo video once there is one."""
+    return HTMLResponse(render_landing(demo_video()))
 
 
 @app.get("/app", response_model=None)
