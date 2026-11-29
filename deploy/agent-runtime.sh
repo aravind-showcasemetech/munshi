@@ -9,6 +9,9 @@
 #   MUNSHI_TEXT_MODEL=<a Gemini text model id available in REGION>
 #   MUNSHI_STORE=firestore
 # Its dependencies come from munshi/requirements.txt, which the deploy packages with the agent.
+# Pass the settings file by its full path: ADK reads it from inside its own temporary folder, so
+# a relative path silently finds nothing (the deploy log then has no "Reading environment
+# variables" line, and the agent stops at start with MUNSHI_TEXT_MODEL not set).
 # Once, on the computer you deploy from: pip install -r requirements-deploy.txt
 set -euo pipefail
 : "${PROJECT:?set PROJECT}" "${REGION:?set REGION}"
@@ -16,7 +19,7 @@ test -f .env.agent-runtime || { echo "Create .env.agent-runtime first (see above
 adk deploy agent_engine --project "$PROJECT" --region "$REGION" \
   --display_name "Munshi" \
   --description "Clerk for small shops: khata, catalogue and website, reminders, summary." \
-  --env_file .env.agent-runtime \
+  --env_file "$(pwd)/.env.agent-runtime" \
   munshi
 
 # The agent runs as the Agent Platform service agent: let it read and write shops in Firestore.
