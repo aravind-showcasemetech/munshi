@@ -54,6 +54,13 @@ def demo_video() -> str:
     return DEMO_VIDEO if value is None else value.strip()
 
 
+def app_link() -> str:
+    """Where the landing page's "Open the app" buttons go: an owner link with its key, so visitors
+    land in a working demo shop. Unset means the demo shop, which asks for a key. It is a key, so
+    it lives in the deployment's settings only (munshi/landing.py)."""
+    return os.environ.get("MUNSHI_APP_LINK", "").strip()
+
+
 def store_kind() -> str:
     """Where shops are kept: "memory" (default, lost on restart), "file" (JSON files on this
     computer, MUNSHI_DATA_DIR) or "firestore"."""

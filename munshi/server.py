@@ -45,7 +45,7 @@ from .access import (
     task_allowed,
 )
 from .agent import build_voice_agent
-from .config import agent_engine_id, context_tokens, demo_video, voice_name
+from .config import agent_engine_id, app_link, context_tokens, demo_video, voice_name
 from .costs import turn_cost_usd, usd_inr
 from .landing import render_landing
 from .ledger import LedgerError
@@ -98,7 +98,7 @@ app.mount("/static", StaticFiles(directory=STATIC), name="static")
 @app.get("/", response_class=HTMLResponse)
 async def landing() -> HTMLResponse:
     """What Munshi is: the public landing page, with the demo video once there is one."""
-    return HTMLResponse(render_landing(demo_video()))
+    return HTMLResponse(render_landing(demo_video(), app_link()))
 
 
 @app.get("/app", response_model=None)

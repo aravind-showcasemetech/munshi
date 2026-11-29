@@ -3,6 +3,11 @@
 The video comes from one setting, MUNSHI_DEMO_VIDEO: a YouTube link (or its 11-character id),
 or an https link to an .mp4 or .webm file. Until it is set, the page has no demo section and no
 link to one. Nothing is loaded from YouTube until the visitor presses play.
+
+The "Open the app" buttons go to the demo shop, which asks for its key. MUNSHI_APP_LINK can point
+them at an owner link with its key instead (/app?shop=<id>&key=...), so visitors land in a working
+shop; the shop-website links then follow that shop. Anyone who can see the page can then use that
+shop, so the link lives in the deployment's settings, never in the code.
 """
 
 from __future__ import annotations
@@ -14,6 +19,8 @@ from functools import lru_cache
 from html import escape
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
+
+from .site import valid_shop_id
 
 log = logging.getLogger(__name__)
 
@@ -28,6 +35,8 @@ YOUTUBE_HOSTS = {
     "www.youtube-nocookie.com",
 }
 FILE_TYPES = (".mp4", ".webm")
+APP_HREF = 'href="/app?shop=demo"'
+SITE_HREF = 'href="/shop/demo"'
 
 
 @dataclass(frozen=True)
@@ -61,6 +70,26 @@ def parse_demo_video(value: str) -> DemoVideo | None:
     return None
 
 
+@dataclass(frozen=True)
+class AppLink:
+    href: str  # where the "Open the app" buttons go
+    shop: str  # the shop it opens, whose website the page links to
+
+
+def parse_app_link(value: str) -> AppLink | None:
+    """The app link from the setting, or None when it is empty or not a link to /app with a shop.
+    Same-site links (/app?...) and https links are accepted; nothing else reaches the page."""
+    value = value.strip()
+    if not value:
+        return None
+    url = urlparse(value)
+    same_site = not url.scheme and not url.netloc and value.startswith("/app?")
+    if not (same_site or (url.scheme == "https" and url.netloc)) or url.path != "/app":
+        return None
+    shop = parse_qs(url.query).get("shop", [""])[0]
+    return AppLink(value, shop) if valid_shop_id(shop) else None
+
+
 def demo_section(video: DemoVideo) -> str:
     if video.kind == "youtube":
         watch = f"https://www.youtube.com/watch?v={video.src}"
@@ -90,10 +119,16 @@ def demo_section(video: DemoVideo) -> str:
   </section>"""
 
 
-@lru_cache(maxsize=4)
-def render_landing(setting: str) -> str:
-    """The landing page for this value of MUNSHI_DEMO_VIDEO."""
+@lru_cache(maxsize=8)
+def render_landing(setting: str, app_setting: str = "") -> str:
+    """The landing page for these values of MUNSHI_DEMO_VIDEO and MUNSHI_APP_LINK."""
     page = PAGE.read_text(encoding="utf-8")
+    app = parse_app_link(app_setting)
+    if app_setting.strip() and app is None:
+        log.warning("MUNSHI_APP_LINK is not a link to /app?shop=..., so it is not used")
+    if app is not None:
+        page = page.replace(APP_HREF, f'href="{escape(app.href)}" rel="nofollow"')
+        page = page.replace(SITE_HREF, f'href="/shop/{app.shop}"')
     video = parse_demo_video(setting)
     if setting.strip() and video is None:
         log.warning(

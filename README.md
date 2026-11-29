@@ -155,7 +155,9 @@ Every setting is in `.env.example`. Required: `MUNSHI_LIVE_MODEL` for voice,
 `MUNSHI_TEXT_MODEL` for the text agents. Deployed: `MUNSHI_STORE=firestore`,
 `MUNSHI_OWNER_KEY`, `MUNSHI_TASK_TOKEN`, and a key per shop. On your laptop, `MUNSHI_STORE=file`
 keeps shops in `.munshi-data/` across restarts. Model ids live only in settings, never in code.
-`MUNSHI_DEMO_VIDEO` replaces the landing page's demo video (empty hides it).
+`MUNSHI_DEMO_VIDEO` replaces the landing page's demo video (empty hides it). `MUNSHI_APP_LINK`
+sends the landing page's "Open the app" buttons to an owner link with its key, so visitors land in
+a working demo shop; it is a key, so it goes in the deployment's settings, never in the code.
 
 ## Project layout
 

@@ -91,3 +91,51 @@ def test_the_published_demo_plays_unless_the_setting_says_otherwise(monkeypatch)
     client = TestClient(app)
     monkeypatch.delenv("MUNSHI_DEMO_VIDEO", raising=False)
     assert 'data-youtube="aesHbXrYzHI"' in client.get("/").text
+
+
+JUDGES = "/app?shop=demo-judges&key=abc_DEF-123"
+
+
+def test_without_an_app_link_the_buttons_open_the_demo_shop():
+    page = render_landing("", "")
+    assert page.count('href="/app?shop=demo"') == 3
+    assert 'rel="nofollow"' not in page
+
+
+@pytest.mark.parametrize(
+    "link", [JUDGES, "https://munshi.example/app?shop=demo-judges&key=abc_DEF-123"]
+)
+def test_an_app_link_takes_every_button_and_the_shop_site_into_that_shop(link):
+    page = render_landing("", link)
+    href = link.replace("&", "&amp;")
+    assert page.count(f'href="{href}" rel="nofollow"') == 3
+    assert 'href="/app?shop=demo"' not in page
+    assert 'href="/shop/demo-judges"' in page and 'href="/shop/demo"' not in page
+
+
+@pytest.mark.parametrize(
+    "link",
+    [
+        "javascript:alert(1)",
+        "//evil.example/app?shop=demo",  # another site, without a scheme
+        "http://munshi.example/app?shop=demo",  # not https
+        "/other?shop=demo",  # not the app
+        "/app?key=abc",  # no shop
+        "/app?shop=Bad Shop",  # not a shop id
+        '/app?shop=demo" onclick="alert(1)',
+    ],
+)
+def test_anything_else_leaves_the_demo_shop_buttons(link):
+    page = render_landing("", link)
+    assert page.count('href="/app?shop=demo"') == 3
+    assert "alert" not in page and "evil" not in page
+
+
+def test_the_server_reads_the_app_link(monkeypatch):
+    from munshi.server import app
+
+    client = TestClient(app)
+    monkeypatch.setenv("MUNSHI_APP_LINK", JUDGES)
+    assert 'href="/app?shop=demo-judges&amp;key=abc_DEF-123"' in client.get("/").text
+    monkeypatch.delenv("MUNSHI_APP_LINK")
+    assert 'href="/app?shop=demo"' in client.get("/").text
