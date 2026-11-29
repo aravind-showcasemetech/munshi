@@ -1,0 +1,13 @@
+# What `gcloud run deploy --source .` leaves out. The image needs only the Dockerfile,
+# requirements.txt and munshi/; everything else stays on your computer, .env and .venv above all.
+.gcloudignore
+.git
+.github/
+#!include:.gitignore
+tests/
+eval/
+demo/
+deploy/
+scripts/
+*.md
+.ruff_cache/
