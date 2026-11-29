@@ -83,3 +83,11 @@ def test_the_server_reads_the_setting(monkeypatch):
     assert 'id="demo"' in client.get("/").text
     monkeypatch.setenv("MUNSHI_DEMO_VIDEO", "")
     assert 'id="demo"' not in client.get("/").text
+
+
+def test_the_published_demo_plays_unless_the_setting_says_otherwise(monkeypatch):
+    from munshi.server import app
+
+    client = TestClient(app)
+    monkeypatch.delenv("MUNSHI_DEMO_VIDEO", raising=False)
+    assert 'data-youtube="aesHbXrYzHI"' in client.get("/").text

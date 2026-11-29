@@ -88,22 +88,17 @@ Paste the link in the Hack2skill prototype submission.
 
 ## 6. Put it on the landing page
 
-The landing page shows a "Two minutes at the counter" section, a "Demo" link in the menu and a
-"Watch the demo" link in the hero as soon as `MUNSHI_DEMO_VIDEO` is set. Nothing loads from
-YouTube until a visitor presses play.
+The published demo is https://youtu.be/aesHbXrYzHI. The landing page plays it by default (a
+"Two minutes at the counter" section, a "Demo" link in the menu, a "Watch the demo" link in the
+hero), on your laptop and on Cloud Run, with no setting. Nothing loads from YouTube until a
+visitor presses play.
 
-On your laptop, in `.env`:
-
-```bash
-MUNSHI_DEMO_VIDEO=https://youtu.be/<video id>
-```
-
-On Cloud Run, pass it to the deploy script (it sets every variable, so keep passing it on
-later deploys):
+To show a new take instead, set `MUNSHI_DEMO_VIDEO` in `.env`, or pass it when you deploy:
 
 ```bash
 PROJECT=my-project LIVE_MODEL=<live model id> MODEL_LOCATION=<its region> DEMO_VIDEO=https://youtu.be/<video id> deploy/cloud-run.sh
 ```
 
 A YouTube link in any usual shape works (`youtu.be/...`, `watch?v=...`, `shorts/...`), or an
-https link to an `.mp4` or `.webm` file. Anything else is ignored and the server logs a warning.
+https link to an `.mp4` or `.webm` file. `MUNSHI_DEMO_VIDEO=` (empty) hides the demo; anything
+else that is not a video link is ignored and the server logs a warning.

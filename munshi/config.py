@@ -36,10 +36,15 @@ def voice_name() -> str | None:
     return os.environ.get("MUNSHI_VOICE", "").strip() or None
 
 
+# The published demo of the working prototype (demo/README.md).
+DEMO_VIDEO = "https://youtu.be/aesHbXrYzHI"
+
+
 def demo_video() -> str:
-    """Optional demo video for the landing page: a YouTube link or id, or an https link to an
-    .mp4 or .webm file. Empty means the page shows no demo (munshi/landing.py)."""
-    return os.environ.get("MUNSHI_DEMO_VIDEO", "").strip()
+    """The demo video on the landing page: a YouTube link or id, or an https link to an .mp4 or
+    .webm file. Unset means the published demo; set but empty means no demo (munshi/landing.py)."""
+    value = os.environ.get("MUNSHI_DEMO_VIDEO")
+    return DEMO_VIDEO if value is None else value.strip()
 
 
 def store_kind() -> str:
