@@ -37,6 +37,10 @@ def lines_from_event(event: dict) -> list[str]:
             out.append(f"{author}: {part['text'].strip()}")
         elif part.get("function_call"):
             out.append(f"  [{author} calls {part['function_call'].get('name')}]")
+    error = event.get("error_message") or event.get("error") or event.get("message")
+    if error and not out:
+        code = event.get("error_code") or event.get("code") or ""
+        out.append(f"{author}: [error {code}] {error}".replace("error ]", "error]"))
     return out
 
 
@@ -48,6 +52,7 @@ def main() -> None:
     ap.add_argument("--project", default=os.environ.get("GOOGLE_CLOUD_PROJECT", ""))
     ap.add_argument("--location", default="us-central1")
     ap.add_argument("--say", action="append", help="a message to send; repeat for several")
+    ap.add_argument("--raw", action="store_true", help="also print every event as it arrives")
     args = ap.parse_args()
     if not args.project:
         raise SystemExit("Set GOOGLE_CLOUD_PROJECT or pass --project.")
@@ -71,9 +76,15 @@ def main() -> None:
             text = input("you: ").strip()
             if text.lower() in ("exit", "quit", ""):
                 break
+        events = 0
         for event in runtime.stream_query(user_id=args.user, session_id=session_id, message=text):
-            for line in lines_from_event(event if isinstance(event, dict) else dict(event)):
+            events += 1
+            if args.raw:
+                print("  raw:", str(event)[:600])
+            for line in lines_from_event(event if isinstance(event, dict) else {"raw": event}):
                 print(line)
+        if not events:
+            print("(no reply; check the agent's logs)")
         print()
 
 

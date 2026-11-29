@@ -21,3 +21,8 @@ def test_events_print_the_words_and_the_tools_called():
     }
     assert lines_from_event(event) == ["  [khata calls propose_credit]", "khata: Theek hai?"]
     assert lines_from_event({"author": "munshi"}) == []
+
+
+def test_errors_from_the_agent_are_printed():
+    event = {"author": "munshi", "error_code": "404", "error_message": "model not found"}
+    assert lines_from_event(event) == ["munshi: [error 404] model not found"]
