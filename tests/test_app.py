@@ -89,3 +89,14 @@ def test_silence_markers_never_reach_the_screen():
 def test_instructions_ask_for_names_in_english_letters():
     text = agent.build_voice_agent().instruction(None)
     assert "English letters" in text and "रमेश" in text
+
+
+def test_the_text_agents_can_call_their_model_in_another_location(monkeypatch):
+    from google.adk.models import Gemini
+
+    monkeypatch.delenv("MUNSHI_MODEL_LOCATION", raising=False)
+    assert agent.text_llm() == "test-text-model"
+    monkeypatch.setenv("MUNSHI_MODEL_LOCATION", "global")
+    root = agent.build_text_agent()
+    for a in [root, *root.sub_agents]:
+        assert isinstance(a.model, Gemini) and a.model.client_kwargs == {"location": "global"}

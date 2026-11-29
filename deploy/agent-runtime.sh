@@ -10,6 +10,8 @@
 #   GOOGLE_GENAI_USE_VERTEXAI=TRUE
 #   MUNSHI_TEXT_MODEL=<a Gemini text model id available in REGION>
 #   MUNSHI_STORE=firestore
+#   MUNSHI_MODEL_LOCATION=global            (only if the model answers in global but not in REGION;
+#                                            python -m scripts.check_models shows which)
 #   MUNSHI_FIRESTORE_PROJECT=<project id>   (Agent Runtime names the project by its number,
 #                                            and Firestore finds no database by number)
 # Its dependencies come from munshi/requirements.txt, which the deploy packages with the agent.

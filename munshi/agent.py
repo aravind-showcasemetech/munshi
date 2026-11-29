@@ -17,8 +17,9 @@ from datetime import date
 from google.adk.agents import Agent
 from google.adk.agents.callback_context import CallbackContext
 from google.adk.agents.readonly_context import ReadonlyContext
+from google.adk.models import Gemini
 
-from .config import live_model, text_model
+from .config import live_model, model_location, text_model
 from .state import desk_for
 from .tools import COMMON_TOOLS, KHATA_TOOLS
 from .tools_catalogue import CATALOGUE_TOOLS
@@ -149,10 +150,20 @@ def build_single_agent(model: str) -> Agent:
     )
 
 
+def text_llm() -> str | Gemini:
+    """The text agents' model: by name, or pinned to MUNSHI_MODEL_LOCATION when it is set."""
+    location = model_location()
+    return (
+        Gemini(model=text_model(), client_kwargs={"location": location})
+        if location
+        else text_model()
+    )
+
+
 def _specialist(name: str, description: str, section: str, tools: list) -> Agent:
     return Agent(
         name=name,
-        model=text_model(),
+        model=text_llm(),
         description=description,
         instruction=_instruction(BASICS, section, HAND_BACK),
         tools=[*tools, *COMMON_TOOLS],
@@ -176,7 +187,7 @@ def build_text_agent() -> Agent:
     ]
     return Agent(
         name="munshi",
-        model=text_model(),
+        model=text_llm(),
         description="Clerk for a small shop: hands each request to the right specialist.",
         instruction=_instruction(BASICS, ROUTING),
         sub_agents=specialists,

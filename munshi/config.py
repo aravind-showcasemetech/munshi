@@ -25,6 +25,13 @@ def text_model() -> str:
     return model
 
 
+def model_location() -> str | None:
+    """Optional location for the text agents' model calls, such as "global", when the model is
+    not served where the agent runs (Agent Runtime runs in us-central1). Empty means the
+    location from the environment (GOOGLE_CLOUD_LOCATION)."""
+    return os.environ.get("MUNSHI_MODEL_LOCATION", "").strip() or None
+
+
 def agent_engine_id() -> str:
     """Optional Agent Runtime (Agent Engine) id: when set, conversations are kept in Agent
     Platform Sessions and remembered in Memory Bank instead of in memory."""
