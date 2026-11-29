@@ -2,12 +2,16 @@
 # Deploy the text agent (a root agent and four specialists) to Agent Runtime on Gemini
 # Enterprise Agent Platform, so it can be registered in the Gemini Enterprise app.
 # Usage: PROJECT=... REGION=us-central1 deploy/agent-runtime.sh   (from the repository root)
+# Update an existing agent in place (same id, so its Gemini Enterprise registration keeps
+# working): AGENT_ENGINE_ID=<the number at the end of its name> deploy/agent-runtime.sh
 #
 # The deployed agent's settings come from .env.agent-runtime at the repository root. Git ignores
 # it, so the model id never enters the repository:
 #   GOOGLE_GENAI_USE_VERTEXAI=TRUE
 #   MUNSHI_TEXT_MODEL=<a Gemini text model id available in REGION>
 #   MUNSHI_STORE=firestore
+#   MUNSHI_FIRESTORE_PROJECT=<project id>   (Agent Runtime names the project by its number,
+#                                            and Firestore finds no database by number)
 # Its dependencies come from munshi/requirements.txt, which the deploy packages with the agent.
 # Pass the settings file by its full path: ADK reads it from inside its own temporary folder, so
 # a relative path silently finds nothing (the deploy log then has no "Reading environment
@@ -20,6 +24,7 @@ adk deploy agent_engine --project "$PROJECT" --region "$REGION" \
   --display_name "Munshi" \
   --description "Clerk for small shops: khata, catalogue and website, reminders, summary." \
   --env_file "$(pwd)/.env.agent-runtime" \
+  ${AGENT_ENGINE_ID:+--agent_engine_id "$AGENT_ENGINE_ID"} \
   munshi
 
 # The agent runs as the Agent Platform service agent: let it read and write shops in Firestore.

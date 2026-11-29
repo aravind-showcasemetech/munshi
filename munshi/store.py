@@ -44,11 +44,11 @@ class FirestoreStore:
     moving entries into a subcollection is the next step if a shop ever gets near that.
     """
 
-    def __init__(self, client=None, collection: str = "shops") -> None:
+    def __init__(self, client=None, collection: str = "shops", project: str | None = None) -> None:
         if client is None:
             from google.cloud import firestore  # imported here so tests never need credentials
 
-            client = firestore.Client()
+            client = firestore.Client(project=project)
         self._shops = client.collection(collection)
 
     def load(self, shop_id: str) -> dict | None:
@@ -86,9 +86,11 @@ class FileStore:
         return sorted(p.stem for p in self.folder.glob("*.json"))
 
 
-def store_from_env(kind: str, folder: str = ".munshi-data") -> ShopStore:
+def store_from_env(
+    kind: str, folder: str = ".munshi-data", project: str | None = None
+) -> ShopStore:
     if kind == "firestore":
-        return FirestoreStore()
+        return FirestoreStore(project=project)
     if kind == "file":
         return FileStore(folder)
     if kind in ("", "memory"):

@@ -156,3 +156,24 @@ def test_no_sheet_means_no_calls_and_a_broken_sheet_never_breaks_a_save():
     SheetsMirror(service=Exploding(), default_sheet_id="x", background=False).sync(
         demo_shop("demo", lambda: TODAY)
     )  # logs, does not raise
+
+
+def test_firestore_uses_the_project_it_is_given(monkeypatch):
+    import google.cloud.firestore as firestore
+
+    from munshi.store import store_from_env
+
+    seen = {}
+
+    class FakeClient:
+        def __init__(self, project=None):
+            seen["project"] = project
+
+        def collection(self, name):
+            return name
+
+    monkeypatch.setattr(firestore, "Client", FakeClient)
+    store_from_env("firestore", project="munshi-516118")
+    assert seen["project"] == "munshi-516118"
+    store_from_env("firestore")
+    assert seen["project"] is None  # the environment's project, as on Cloud Run

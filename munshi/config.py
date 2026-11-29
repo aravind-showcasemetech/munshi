@@ -53,6 +53,13 @@ def store_kind() -> str:
     return os.environ.get("MUNSHI_STORE", "memory").strip().lower()
 
 
+def firestore_project() -> str | None:
+    """The project that holds the shops' Firestore database (its id, not its number). Empty
+    means the project from the environment. Agent Runtime gives its agents the project's number,
+    and Firestore finds no database by number, so the text agent's deploy sets this."""
+    return os.environ.get("MUNSHI_FIRESTORE_PROJECT", "").strip() or None
+
+
 def data_dir() -> str:
     return os.environ.get("MUNSHI_DATA_DIR", ".munshi-data").strip() or ".munshi-data"
 

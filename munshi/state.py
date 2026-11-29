@@ -103,7 +103,7 @@ class Registry:
 
 def registry_from_env() -> Registry:
     return Registry(
-        store=store_from_env(config.store_kind(), config.data_dir()),
+        store=store_from_env(config.store_kind(), config.data_dir(), config.firestore_project()),
         mirror=SheetsMirror(default_sheet_id=config.sheet_id()),
     )
 
