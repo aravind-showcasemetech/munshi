@@ -3,7 +3,7 @@
 A voice clerk for India's small shops, built for **Build with Google Gemini** (YourStory, Google
 Cloud, Hack2skill), problem statement 2: voice-driven agentic workflow automation.
 
-The owner holds one button and speaks the way they would to a helper, in Hindi, Telugu or mixed
+The owner taps the mic and speaks the way they would to a helper, in Hindi, Telugu or mixed
 with English:
 
 > "Ramesh ne 500 ka saaman udhaar liya, Friday tak dega. Paneer khatam, site se hata do."
@@ -56,6 +56,12 @@ owner's phone (web app)        Cloud Run: munshi.server                Gemini En
   taken back and the owner is told, never "saved" for something lost.
 - **Memory**: with `MUNSHI_AGENT_ENGINE_ID`, conversations use Agent Platform Sessions and
   Memory Bank.
+
+## Demo video
+
+`demo/README.md` is the plan for the 1 to 2 minute demo: the script (what to say, what appears,
+the captions), recording on Windows, editing in Clipchamp, and the upload. Once the video is
+online, `MUNSHI_DEMO_VIDEO` puts it on the landing page.
 
 ## The jury's three asks
 
@@ -142,6 +148,7 @@ Every setting is in `.env.example`. Required: `MUNSHI_LIVE_MODEL` for voice,
 `MUNSHI_TEXT_MODEL` for the text agents. Deployed: `MUNSHI_STORE=firestore`,
 `MUNSHI_OWNER_KEY`, `MUNSHI_TASK_TOKEN`, and a key per shop. On your laptop, `MUNSHI_STORE=file`
 keeps shops in `.munshi-data/` across restarts. Model ids live only in settings, never in code.
+`MUNSHI_DEMO_VIDEO` (a YouTube link) adds the demo video to the landing page.
 
 ## Project layout
 
@@ -154,8 +161,10 @@ munshi/
   agent.py                     voice agent, text root agent and four specialists
   server.py, static/           voice gateway, landing page, owner app, design system, APIs
   site.py, reminders.py, summary.py, costs.py, economics.py, bench.py, evaluation.py
+  landing.py                   the landing page, with the demo video once MUNSHI_DEMO_VIDEO is set
 scripts/                       unit economics, voice benchmark, text evaluation
 eval/                          evaluation cases, voice test set guide
+demo/                          how to record, edit and publish the demo video
 deploy/                        Google Cloud setup, Cloud Run, Scheduler, Agent Runtime
 ```
 
