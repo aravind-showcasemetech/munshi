@@ -4,6 +4,7 @@ A voice clerk for India's small shops, built for **Build with Google Gemini** (Y
 Cloud, Hack2skill), problem statement 2: voice-driven agentic workflow automation.
 
 **Demo video (1:37):** https://youtu.be/aesHbXrYzHI, the working prototype recorded live.
+**Live:** https://munshi-328864688222.asia-south1.run.app (Cloud Run, Mumbai).
 
 The owner taps the mic and speaks the way they would to a helper, in Hindi, Telugu or mixed
 with English:
