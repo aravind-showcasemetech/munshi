@@ -100,7 +100,8 @@ PROJECT=my-project REGION=us-central1 deploy/agent-runtime.sh   # text agent for
 ```
 
 `agent-runtime.sh` reads the deployed agent's settings from `.env.agent-runtime` (git-ignored;
-the script lists what goes in it) and its dependencies from `munshi/requirements.txt`.
+the script lists what goes in it) and its dependencies from `munshi/requirements.txt`. Install
+`requirements-deploy.txt` once on the computer you deploy from: it adds the Agent Platform SDK.
 `setup.sh` turns on the APIs, creates Firestore in Mumbai, a service account and two random
 secrets (the owner key and the nightly job's token). The owner opens
 `<service url>/app?shop=<id>&key=<owner key>`; the landing page is at `<service url>/`.

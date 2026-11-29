@@ -9,6 +9,7 @@
 #   MUNSHI_TEXT_MODEL=<a Gemini text model id available in REGION>
 #   MUNSHI_STORE=firestore
 # Its dependencies come from munshi/requirements.txt, which the deploy packages with the agent.
+# Once, on the computer you deploy from: pip install -r requirements-deploy.txt
 set -euo pipefail
 : "${PROJECT:?set PROJECT}" "${REGION:?set REGION}"
 test -f .env.agent-runtime || { echo "Create .env.agent-runtime first (see above)."; exit 1; }

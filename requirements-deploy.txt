@@ -1,0 +1,5 @@
+# For deploying the text agent from your computer: `adk deploy agent_engine` needs the Agent
+# Platform SDK, which ADK ships as its "gcp" extra. Munshi itself does not need it to run.
+-r requirements.txt
+google-adk[gcp]==2.15.1
+google-cloud-agentplatform[agent-engines]==2.10.0
