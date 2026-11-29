@@ -18,12 +18,13 @@ if (phone && steps.length && "IntersectionObserver" in window) {
     phone.dataset.step = step.dataset.step;
   };
   show(steps[0]);
+  // Watch each step's text, not its full-screen box, so the phone changes when the words do.
   const watch = new IntersectionObserver(
-    (entries) => entries.forEach((e) => e.isIntersecting && show(e.target)),
+    (entries) => entries.forEach((e) => e.isIntersecting && show(e.target.closest(".step"))),
     // On a phone the pinned phone covers the top of the screen, so read the step below it.
     { rootMargin: matchMedia("(max-width: 760px)").matches ? "-62% 0px -28% 0px" : "-45% 0px -45% 0px" },
   );
-  steps.forEach((s) => watch.observe(s));
+  steps.forEach((s) => watch.observe(s.querySelector(".step-in") || s));
 } else {
   steps.forEach((s) => s.classList.add("active"));
 }
