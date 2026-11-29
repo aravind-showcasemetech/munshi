@@ -39,6 +39,11 @@ LOGO = (
     'fill="#fff"/><circle cx="25.5" cy="7.5" r="2.5" fill="#1A73E8"/></svg>'
 )
 
+FONTS = (
+    "https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800"
+    "&family=IBM+Plex+Mono:wght@400;500;600&display=swap"
+)
+
 SITE_CSS = """
 .site-hero { background: var(--navy); color: #fff; padding: 36px 0 32px; }
 .site-wrap { max-width: 720px; margin: 0 auto; padding: 0 20px; }
@@ -113,8 +118,7 @@ def render_shop_page(shop: Shop, today: date) -> str:
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet"
-  href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="{FONTS}">
 <link rel="stylesheet" href="/static/design.css">
 <style>{SITE_CSS}</style>
 </head>
